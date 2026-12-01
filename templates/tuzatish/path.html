@@ -1,0 +1,10 @@
+<p><b>Muammo:</b> Foydalanuvchi bergan nom yo'lga qo'shilardi, tekshiruv esa dekodlashdan oldin edi.</p>
+<p class="small muted">Oldin:</p>
+<pre class="code">if ".." in fayl: rad et;  oqi(unquote(fayl))</pre>
+<p class="small muted">Tuzatilgan:</p>
+<pre class="code">yol = normpath(join(ILDIZ, unquote(fayl)));  startswith(ILDIZ + "/")</pre>
+<ul>
+  <li><b>Tartib:</b> avval dekod, keyin yo'lni soddalashtirish, faqat shundan keyin tekshiruv.</li>
+  <li>Taqiqlangan belgilar emas, <b>yakuniy yo'l</b> tekshiriladi. Oxiridagi <code>/</code> muhim: aks holda <code>hujjatlar-boshqa</code> ham o'tardi.</li>
+  <li>Haqiqiy fayl tizimida symlink'lar uchun <code>os.path.realpath</code> ishlating.</li>
+</ul>

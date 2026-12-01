@@ -5,7 +5,7 @@
   <h1>Ro'yxatdan o'tish</h1>
   <form method="post">
     <label>Login <input name="username" required autofocus></label>
-    <label>Parol <input name="password" type="password" required minlength="6"></label>
+    <label>Parol <input name="password" type="password" required minlength="{{ min_parol }}" maxlength="{{ max_parol }}" autocomplete="new-password"></label>
     <button class="btn">Ro'yxatdan o'tish</button>
   </form>
   <p class="muted">Birinchi ro'yxatdan o'tgan foydalanuvchi avtomatik o'qituvchi bo'ladi.</p>

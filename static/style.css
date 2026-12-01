@@ -87,3 +87,11 @@ details[open] > summary { margin-bottom: 10px; }
 .avatar { max-width: 160px; max-height: 160px; border-radius: 10px; border: 1px solid var(--line); }
 textarea { font-family: var(--mono); font-size: 13px; resize: vertical; }
 pre.token { word-break: break-all; }
+
+button.link { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; cursor: pointer; }
+button.link:hover { text-decoration: underline; }
+.reyting-sarlavha { margin-top: 32px; }
+tr.ozi { background: #f5a52414; }
+.keng { overflow-x: auto; }
+.tuzatish ul { padding-left: 20px; margin: 8px 0; }
+.keng .pill { white-space: nowrap; }

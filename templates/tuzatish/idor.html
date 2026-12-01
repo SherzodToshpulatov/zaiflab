@@ -1,0 +1,10 @@
+<p><b>Muammo:</b> Server buyurtmani topardi, lekin u so'rayotgan mijozniki ekanini tekshirmasdi.</p>
+<p class="small muted">Oldin:</p>
+<pre class="code">WHERE uuid = ?</pre>
+<p class="small muted">Tuzatilgan:</p>
+<pre class="code">WHERE uuid = ? AND mijoz_id = ?</pre>
+<ul>
+  <li><b>Egalik har so'rovda</b> tekshiriladi, mijoz identifikatori so'rovdan emas, sessiyadan olinadi.</li>
+  <li>Begona va mavjud bo'lmagan buyurtma bir xil 404 qaytaradi.</li>
+  <li>Base64 va UUID ruxsat tekshiruvi emas. API faqat kerakli maydonlarni qaytarsin.</li>
+</ul>

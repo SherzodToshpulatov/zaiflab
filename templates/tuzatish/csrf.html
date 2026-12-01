@@ -1,0 +1,10 @@
+<p><b>Muammo:</b> Server so'rov foydalanuvchining xohishi bilan kelganini tekshirmasdi.</p>
+<p class="small muted">Oldin:</p>
+<pre class="code">WHERE token = ?</pre>
+<p class="small muted">Tuzatilgan:</p>
+<pre class="code">WHERE sessiya = ?  → compare_digest(token, ...)</pre>
+<ul>
+  <li><b>Token sessiyaga bog'langan:</b> hujumchi o'z tokenini boshqaning so'roviga qo'ya olmaydi.</li>
+  <li><b>SameSite=Strict</b> cookie boshqa saytdan kelgan so'rovga qo'shilmaydi.</li>
+  <li>Holatni o'zgartiruvchi amallar faqat POST. Referer'ni qism satr bilan tekshirish himoya emas.</li>
+</ul>

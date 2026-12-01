@@ -2,15 +2,23 @@
 {% block title %}O'qituvchi paneli{% endblock %}
 {% block content %}
 <h1>O'qituvchi paneli</h1>
-<p class="muted">Talabalar progressi. ✓ — yechilgan daraja.</p>
+<p class="muted">Talabalar progressi. Yashil — yechilgan daraja.
+  <a href="{{ url_for('export_csv') }}">⬇ CSV'ga eksport</a></p>
+{% if tiklangan %}
+<div class="alert alert-warning">
+  <b>{{ tiklangan[0] }}</b> uchun vaqtinchalik parol: <code class="vaqtinchalik">{{ tiklangan[1] }}</code><br>
+  Parol faqat hozir ko'rinadi. Talaba kirgach, uni almashtirishi shart. Eski sessiyalari yopildi.
+</div>
+{% endif %}
 {% set active = MODULES|selectattr('active')|list %}
-<div class="card">
+<div class="card keng">
 <table>
   <thead>
     <tr>
       <th>Talaba</th>
       {% for m in active %}<th>{{ m.title }}</th>{% endfor %}
       <th>Jami</th>
+      <th></th>
     </tr>
   </thead>
   <tbody>
@@ -21,14 +29,15 @@
       {% for m in active %}
       <td>
         {% for l in ['oson', 'orta', 'qiyin'] %}
-          <span class="pill small {% if l in row.get(m.slug, []) %}done{% endif %}">{{ LEVELS[l][0] }}</span>
+          <span class="pill small {% if l in row.get(m.slug, []) %}done{% endif %}" title="{{ LEVELS[l] }}">{{ {'oson': 'Os', 'orta': "O'r", 'qiyin': 'Q'}[l] }}</span>
         {% endfor %}
       </td>
       {% endfor %}
       <td><b>{{ row.values()|map('length')|sum }}</b></td>
+      <td><form method="post" action="{{ url_for('reset_password', user_id=u.id) }}"><button class="link">Parolni tiklash</button></form></td>
     </tr>
     {% else %}
-    <tr><td colspan="{{ active|length + 2 }}" class="muted">Hali talabalar ro'yxatdan o'tmagan.</td></tr>
+    <tr><td colspan="{{ active|length + 3 }}" class="muted">Hali talabalar ro'yxatdan o'tmagan.</td></tr>
     {% endfor %}
   </tbody>
 </table>

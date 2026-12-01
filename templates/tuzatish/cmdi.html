@@ -1,0 +1,10 @@
+<p><b>Muammo:</b> Foydalanuvchi matni shell satriga qo'shilardi.</p>
+<p class="small muted">Oldin:</p>
+<pre class="code">system("ping -c 1 " + host)</pre>
+<p class="small muted">Tuzatilgan:</p>
+<pre class="code">subprocess.run(["ping", "-c", "1", host])</pre>
+<ul>
+  <li><b>Shell yo'q:</b> argumentlar ro'yxat sifatida uzatiladi, <code>; | $()</code> maxsus ma'nosini yo'qotadi.</li>
+  <li><b>Oq ro'yxat:</b> faqat IP manzil yoki domen. <code>-</code> bilan boshlanadigan matn ham o'tmaydi (argument injection).</li>
+  <li>Iloji bo'lsa, tashqi buyruq o'rniga tayyor kutubxona ishlating.</li>
+</ul>

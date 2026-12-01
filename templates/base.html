@@ -10,10 +10,10 @@
 <body>
   <header class="topbar">
     <a class="brand" href="{{ url_for('index') }}"><span class="logo">⚠</span> Zaif<b>Lab</b></a>
-    {% if session.user_id %}
+    {% if user %}
     <nav>
       <a href="{{ url_for('index') }}">Modullar</a>
-      {% if session.is_teacher %}<a href="{{ url_for('teacher') }}">O'qituvchi paneli</a>{% endif %}
+      {% if user.is_teacher %}<a href="{{ url_for('teacher') }}">O'qituvchi paneli</a>{% endif %}
     </nav>
     <form class="level-form" method="post" action="{{ url_for('set_level') }}">
       <label>Daraja:</label>
@@ -24,7 +24,8 @@
       </select>
       <noscript><button>OK</button></noscript>
     </form>
-    <div class="user">👤 {{ session.username }} · <a href="{{ url_for('logout') }}">Chiqish</a></div>
+    <form class="user" method="post" action="{{ url_for('logout') }}">👤 <a href="{{ url_for('change_password') }}" title="Parolni almashtirish">{{ user.username }}</a> ·
+      <button class="link">Chiqish</button></form>
     {% endif %}
   </header>
 

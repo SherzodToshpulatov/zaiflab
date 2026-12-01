@@ -20,4 +20,28 @@
   </div>
   {% endfor %}
 </div>
+
+<h2 class="reyting-sarlavha">🏆 Umumiy reyting</h2>
+<div class="card">
+  <p class="small muted">Oson — 1, O'rta — 2, Qiyin — 3 ball. Ball teng bo'lsa, oldin yetgan yuqorida.</p>
+  {% macro qator(r) %}
+  <tr class="{% if r.id == user.id %}ozi{% endif %}">
+    <td>{{ {1: "🥇", 2: "🥈", 3: "🥉"}.get(r.orin, r.orin) }}</td>
+    <td>{{ r.username }}{% if r.id == user.id %} <span class="badge">siz</span>{% endif %}</td>
+    <td>{{ r.soni }} / {{ jami }}</td>
+    <td><b>{{ r.ball }}</b></td>
+  </tr>
+  {% endmacro %}
+  {% if reyting %}
+  <table class="reyting">
+    <thead><tr><th>O'rin</th><th>Talaba</th><th>Yechilgan</th><th>Ball</th></tr></thead>
+    <tbody>
+      {% for r in reyting %}{{ qator(r) }}{% endfor %}
+      {% if ozi %}{{ qator(ozi) }}{% endif %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">Hali hech kim flag topshirmagan. Birinchi bo'ling!</p>
+  {% endif %}
+</div>
 {% endblock %}

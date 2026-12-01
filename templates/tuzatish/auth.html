@@ -1,0 +1,10 @@
+<p><b>Muammo:</b> Urinishlar cheklanmagan, xabarlar login borligini oshkor qilardi, token vaqtdan yasalardi.</p>
+<p class="small muted">Oldin:</p>
+<pre class="code">md5(f"{login}:{int(time.time())}")</pre>
+<p class="small muted">Tuzatilgan:</p>
+<pre class="code">secrets.token_urlsafe(32)</pre>
+<ul>
+  <li><b>Rate limit serverda</b> saqlanadi: cookie'ni almashtirish hisobni nolga tushirmaydi.</li>
+  <li><b>Bir xil xabar va vaqt:</b> login topilmasa ham soxta hash hisoblanadi.</li>
+  <li>Tiklash tokeni tasodifiy, bir martalik, muddatli va bazada faqat xeshi turadi.</li>
+</ul>

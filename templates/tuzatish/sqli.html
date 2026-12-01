@@ -1,0 +1,10 @@
+<p><b>Muammo:</b> Foydalanuvchi matni SQL so'rovga qo'shilardi va buyruqning bir qismiga aylanardi.</p>
+<p class="small muted">Oldin:</p>
+<pre class="code">"... LIKE '%" + q + "%'"</pre>
+<p class="small muted">Tuzatilgan:</p>
+<pre class="code">execute("... LIKE ?", ("%" + q + "%",))</pre>
+<ul>
+  <li><b>Parametrlangan so'rov:</b> baza avval so'rov tuzilishini tahlil qiladi, qiymatni keyin alohida oladi.</li>
+  <li>Qiymat ichidagi <code>'</code> oddiy belgi bo'lib qoladi, so'zlarni filtrlash kerak emas.</li>
+  <li>Jadval yoki ustun nomini parametr qilib bo'lmaydi: ular uchun oq ro'yxat ishlating.</li>
+</ul>

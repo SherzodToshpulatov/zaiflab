@@ -266,7 +266,7 @@ def test_sharhlar_alohida_bazada(ali):
 
 def test_sharhlar_chiqib_qayta_kirganda_saqlanadi(ali):
     yubor(ali, "sharh", sharh="qolsin")
-    ali.client.get("/chiqish")
+    ali.client.post("/chiqish")
     ali.client.post("/kirish", data={"username": "ali", "password": PAROL})
     assert "qolsin" in sahna(ali.client.get(URL))
 

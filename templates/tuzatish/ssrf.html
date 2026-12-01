@@ -1,0 +1,10 @@
+<p><b>Muammo:</b> Server istalgan manzilga o'z nomidan so'rov yuborardi.</p>
+<p class="small muted">Oldin:</p>
+<pre class="code">if host in {"localhost", "127.0.0.1"}: rad et</pre>
+<p class="small muted">Tuzatilgan:</p>
+<pre class="code">if u.netloc != "rasm.bozoruz.test": rad et</pre>
+<ul>
+  <li><b>Oq ro'yxat:</b> sxema va netloc to'liq solishtiriladi, <code>@</code> va port hiylalari o'tmaydi.</li>
+  <li><b>Yechilgan IP</b> tekshiriladi: ichki tarmoq bo'lsa, rad etiladi.</li>
+  <li>Haqiqiy loyihada redirect'larni o'chiring va tekshirilgan IP'ning o'ziga ulaning (DNS rebinding).</li>
+</ul>

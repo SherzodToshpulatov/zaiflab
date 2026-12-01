@@ -1,0 +1,10 @@
+<p><b>Muammo:</b> Foydalanuvchi matni HTML'ga escape qilinmasdan chiqardi.</p>
+<p class="small muted">Oldin:</p>
+<pre class="code">"&lt;b&gt;" + q + "&lt;/b&gt;"</pre>
+<p class="small muted">Tuzatilgan:</p>
+<pre class="code">&lt;b&gt;{{ '{{ q }}' }}&lt;/b&gt;   (Jinja autoescape)</pre>
+<ul>
+  <li><b>Kontekstga mos escape:</b> autoescape <code>&lt; &gt; &amp; " '</code> belgilarini matnda ham, qo'shtirnoqli atributda ham zararsizlantiradi.</li>
+  <li><b>Content-Security-Policy</b> ikkinchi qatlam: escape unutilsa ham inline skript bajarilmaydi.</li>
+  <li><code>|safe</code> filtri va qo'shtirnoqsiz atributlardan saqlaning.</li>
+</ul>

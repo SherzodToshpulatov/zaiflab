@@ -1,0 +1,10 @@
+<p><b>Muammo:</b> Imzoni qanday va qaysi kalit bilan tekshirishni tokenning o'zi hal qilardi.</p>
+<p class="small muted">Oldin:</p>
+<pre class="code">kalit = fayl("/kalitlar/" + header["kid"])</pre>
+<p class="small muted">Tuzatilgan:</p>
+<pre class="code">alg == "HS256", kalit serverda qat'iy</pre>
+<ul>
+  <li><b>Algoritm va kalitni server belgilaydi:</b> <code>none</code> va <code>kid</code> hiylalari ishlamaydi.</li>
+  <li>Kalit 256 bit tasodifiy, lug'at bilan topib bo'lmaydi.</li>
+  <li><code>exp</code> majburiy, imzo <code>hmac.compare_digest</code> bilan solishtiriladi.</li>
+</ul>

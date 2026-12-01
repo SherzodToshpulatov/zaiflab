@@ -17,3 +17,6 @@ tests/
 .env
 .venv/
 venv/
+
+# Ilovaga kerak emas
+docs/
