@@ -6,6 +6,8 @@ from werkzeug.security import check_password_hash, generate_password_hash
 import core
 from modules import MODULES, register_modules
 
+MAX_FLAG_UZUNLIGI = 100
+
 app = Flask(__name__)
 app.config["SECRET_KEY"] = core.load_secret_key()
 app.config["SESSION_COOKIE_HTTPONLY"] = True
@@ -105,8 +107,12 @@ def submit_flag():
     if module not in {m["slug"] for m in MODULES if m["active"]}:
         return redirect(back)
     uid = session["user_id"]
+    if len(flag) > MAX_FLAG_UZUNLIGI:
+        flash("Flag noto'g'ri. Yana urinib ko'ring.", "danger")
+        return redirect(back)
     for lvl in core.SOLVABLE_LEVELS:
-        if hmac.compare_digest(flag, core.make_flag(uid, module, lvl)):
+        # Baytlarda solishtiramiz: compare_digest ASCII bo'lmagan str ni qabul qilmaydi
+        if hmac.compare_digest(flag.encode(), core.make_flag(uid, module, lvl).encode()):
             db = core.get_db()
             db.execute(
                 "INSERT OR IGNORE INTO solves (user_id, module, level) VALUES (?, ?, ?)",

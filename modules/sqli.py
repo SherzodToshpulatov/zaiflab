@@ -117,7 +117,9 @@ HINTS = {
         "Oxirini LIKE '% bilan tugatib ko'ring.",
     ],
     "xavfsiz": [
-        "Bu darajada hujum ishlamaydi. Kodni oldingi darajalar bilan solishtiring: farq nimada?",
+        "Bu darajada hujum ishlamaydi. Oldingi darajalardagi payload'larni shu yerda sinab ko'ring.",
+        "Manba kodni oson daraja bilan solishtiring: q endi SQL matniga qo'shilmaydi, o'rnida ? turibdi.",
+        "Parametrlangan so'rovda baza SQL'ni avval tahlil qiladi, qiymatni keyin oladi. Shuning uchun ' belgisi so'rov tuzilishini o'zgartira olmaydi.",
     ],
 }
 

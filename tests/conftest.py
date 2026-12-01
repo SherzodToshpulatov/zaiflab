@@ -73,6 +73,8 @@ def app():
     db = Path(core.DB_PATH)
     assert Path(_TMP.name) in db.parents, "Testlar haqiqiy bazaga tegmasligi kerak!"
     db.unlink(missing_ok=True)
+    for lab in db.parent.glob("lab_*.db*"):  # modullarning alohida bazalari
+        lab.unlink()
     core.init_db()
     app_module.app.config["TESTING"] = True
     return app_module.app

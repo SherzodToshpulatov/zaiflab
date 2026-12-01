@@ -38,6 +38,7 @@
     <div class="card">
       <h3>🚩 Flagni topshirish</h3>
       <p class="small muted">Vazifa: admin sahifasidagi <code>window.ADMIN_FLAG</code> ni XSS orqali o'qib, ko'rsating. Format: <code>ZAIF{...}</code></p>
+      <p class="small muted">🤖 {{ bot_qoidasi }}</p>
       <form method="post" action="{{ url_for('submit_flag') }}" class="inline">
         <input type="hidden" name="module" value="{{ module }}">
         <input name="flag" placeholder="ZAIF{...}" required>

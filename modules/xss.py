@@ -4,14 +4,17 @@ Izolyatsiya:
 - zaif sahifa alohida sandbox iframe ichida (srcdoc) ochiladi: talabaning skripti
   platforma cookie'si, DOM'i va sahifalariga yeta olmaydi;
 - iframe asosiy sahifaning CSP'sini meros oladi: tashqi manzilga so'rov yuborilmaydi;
-- sharhlar faqat talabaning o'z sessiyasida saqlanadi.
+- sharhlar alohida data/lab_xss.db faylida, har bir talabaga (user_id) alohida saqlanadi.
 
 Flag oddiy sahifada umuman yo'q. "Admin bot" sahifani ko'rganda server chiqqan HTML'ni
 tahlil qiladi va window.ADMIN_FLAG ni faqat payload bajariladigan bo'lsa qo'shadi.
 """
 import inspect
 import json
+import os
 import re
+import sqlite3
+from contextlib import closing
 from html.parser import HTMLParser
 
 from flask import Blueprint, make_response, render_template, render_template_string, request, session
@@ -23,7 +26,6 @@ MODULE = "xss"
 
 MAX_SHARH = 10
 MAX_UZUNLIK = 150  # bitta sharh, belgi
-MAX_HAJM = 1900    # barcha sharhlar (JSON, bayt): sessiya cookie'si 4 KB dan oshmasin
 MAX_QIDIRUV = 500
 
 # Zaif darajalar siyosati: inline skript ishlaydi, lekin tashqariga so'rov yo'q
@@ -86,23 +88,27 @@ HANDLERS = {
     "xavfsiz": daraja_xavfsiz,
 }
 
+BOT_QOIDASI = ("Bot qoidasi: payload ADMIN_FLAG o'zgaruvchisiga ochiq murojaat qilishi kerak — "
+               "yashirilgan (atob, eval) kod hisobga olinmaydi.")
+
 HINTS = {
     "oson": [
         "Qidiruvga <b>salom</b> yozing. Matn qalin chiqdimi? Demak, HTML escape qilinmayapti.",
         "Bu Reflected XSS: <script>alert(1)</script>. Xuddi shuni sharhga yozsangiz — Stored XSS.",
-        "Flag adminning sahifasidagi window.ADMIN_FLAG o'zgaruvchisida. Payload uni o'qib, ko'rsatishi kerak.",
+        "Flag adminning sahifasidagi window.ADMIN_FLAG o'zgaruvchisida. " + BOT_QOIDASI,
         "<script>alert(window.ADMIN_FLAG)</script> yozing va \"Admin botni chaqirish\" tugmasini bosing.",
     ],
     "orta": [
         "<script> teglari olib tashlanadi. Lekin JavaScript faqat <script> ichida ishlaydimi?",
         "HTML teglarida hodisa atributlari bor: onerror, onload, onfocus...",
         "Mavjud bo'lmagan rasm xato beradi: <img src=x onerror=\"alert(window.ADMIN_FLAG)\">",
+        BOT_QOIDASI,
     ],
     "qiyin": [
         "< va > ishlamaydi. Manba kodga qarang: qidiruv so'zi endi qayerga chiqyapti?",
         "So'z value=\"...\" atributi ichida. Qo'shtirnoq ( \" ) yozsangiz, atribut yopiladi.",
         "Yangi teg shart emas — shu <input> ning o'ziga hodisa atributi qo'shing.",
-        "autofocus va onfocus birga ishlasa, hech kim bosmasa ham kod bajariladi.",
+        "autofocus va onfocus birga ishlasa, hech kim bosmasa ham kod bajariladi. " + BOT_QOIDASI,
     ],
     "xavfsiz": [
         "Bu darajada hujum ishlamaydi. Oldingi darajalar payload'larini sinab, natijani solishtiring.",
@@ -210,22 +216,44 @@ def admin_bot(html, csp, flag):
     if not kodlar:
         return html, "Admin sahifani ko'rdi. Hech qanday skript bajarilmadi."
     if not any("ADMIN_FLAG" in kod for kod in kodlar):
-        return html, "Skript admin brauzerida bajarildi, lekin window.ADMIN_FLAG ni o'qimadi."
+        return html, "Skript bajarildi, lekin ADMIN_FLAG ga ochiq murojaat topilmadi. " + BOT_QOIDASI
     admin_html = "<script>window.ADMIN_FLAG = " + json.dumps(flag) + ";\n" + BOT_JS + "</script>" + html
     return admin_html, "Skript admin brauzerida bajarildi! Natija yuqoridagi oynada."
 
 
 # ---------------------------------------------------------------- Sharhlar
 
-def sharh_qosh(sharhlar, matn):
-    """Sharhni qo'shadi; chegaradan oshsa eng eskilarini o'chiradi."""
+def sharh_db():
+    """Lab'ning alohida bazasi (platform.db EMAS)."""
+    db = sqlite3.connect(os.path.join(core.DATA_DIR, "lab_xss.db"), timeout=10, isolation_level=None)
+    db.execute("CREATE TABLE IF NOT EXISTS sharhlar "
+               "(id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, matn TEXT NOT NULL)")
+    return db
+
+
+def sharhlar_ol(user_id):
+    with closing(sharh_db()) as db:
+        rows = db.execute("SELECT matn FROM sharhlar WHERE user_id = ? ORDER BY id", (user_id,)).fetchall()
+    return [r[0] for r in rows]
+
+
+def sharh_qosh(user_id, matn):
+    """Sharhni qo'shadi; MAX_SHARH dan oshsa eng eskilarini o'chiradi."""
     matn = matn.strip()[:MAX_UZUNLIK]
     if not matn:
-        return sharhlar
-    sharhlar = (sharhlar + [matn])[-MAX_SHARH:]
-    while len(json.dumps(sharhlar)) > MAX_HAJM:
-        sharhlar = sharhlar[1:]
-    return sharhlar
+        return
+    with closing(sharh_db()) as db:
+        db.execute("BEGIN IMMEDIATE")
+        db.execute("INSERT INTO sharhlar (user_id, matn) VALUES (?, ?)", (user_id, matn))
+        db.execute("DELETE FROM sharhlar WHERE user_id = ? AND id NOT IN "
+                   "(SELECT id FROM sharhlar WHERE user_id = ? ORDER BY id DESC LIMIT ?)",
+                   (user_id, user_id, MAX_SHARH))
+        db.execute("COMMIT")
+
+
+def sharhlar_tozala(user_id):
+    with closing(sharh_db()) as db:
+        db.execute("DELETE FROM sharhlar WHERE user_id = ?", (user_id,))
 
 
 @bp.route("/", methods=["GET", "POST"])
@@ -236,10 +264,11 @@ def index():
     flag = core.make_flag(session["user_id"], MODULE, level) if level in core.SOLVABLE_LEVELS else "—"
 
     amal = request.form.get("amal", "qidiruv")
-    sharhlar = session.get("xss_sharhlar", [])
-    if request.method == "POST" and amal in ("sharh", "tozalash"):
-        sharhlar = sharh_qosh(sharhlar, request.form.get("sharh", "")) if amal == "sharh" else []
-        session["xss_sharhlar"] = sharhlar
+    if request.method == "POST" and amal == "sharh":
+        sharh_qosh(session["user_id"], request.form.get("sharh", ""))
+    elif request.method == "POST" and amal == "tozalash":
+        sharhlar_tozala(session["user_id"])
+    sharhlar = sharhlar_ol(session["user_id"])
 
     q = request.form.get("q", "")[:MAX_QIDIRUV]
     sahna, csp = handler(sharhlar, {"q": q})
@@ -258,6 +287,7 @@ def index():
         max_uzunlik=MAX_UZUNLIK,
         max_qidiruv=MAX_QIDIRUV,
         hints=HINTS[level],
+        bot_qoidasi=BOT_QOIDASI,
         source=inspect.getsource(handler),
         solved=core.solved_levels(session["user_id"], MODULE),
     ))

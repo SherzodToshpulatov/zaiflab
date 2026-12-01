@@ -1,10 +1,14 @@
 """XSS moduli testlari."""
+from concurrent.futures import ThreadPoolExecutor
+from html import unescape
 from html.parser import HTMLParser
+from pathlib import Path
 
 import pytest
 
 import core
-from conftest import FLAG_RE
+from conftest import FLAG_RE, PAROL
+from modules import xss
 from modules.xss import MAX_SHARH, bajariladigan_kodlar
 
 URL = "/modul/xss/"
@@ -58,8 +62,7 @@ def hujum(talaba, level, vektor, payload):
 
 
 def sharhlar(talaba):
-    with talaba.client.session_transaction() as s:
-        return s.get("xss_sharhlar", [])
+    return xss.sharhlar_ol(talaba.id)
 
 
 # ------------------------------------------------------------------ Hujumlar
@@ -96,7 +99,20 @@ def test_xss_siz_bot_flag_bermaydi(ali, level, q):
 def test_flagni_oqimaydigan_skript_flag_bermaydi(ali):
     resp = hujum(ali, "oson", "q", "<script>alert(1)</script>")
     assert not FLAG_RE.search(resp.get_data(as_text=True))
-    assert "ni o&#39;qimadi" in resp.get_data(as_text=True)
+    assert "ochiq murojaat topilmadi" in resp.get_data(as_text=True)
+
+
+@pytest.mark.parametrize("kod", ["alert(window[atob('QURNSU5fRkxBRw==')])", "eval('alert(window.ADM'+'IN_FLAG)')"])
+def test_yashirilgan_kod_hisobga_olinmaydi(ali, kod):
+    resp = hujum(ali, "oson", "q", f"<script>{kod}</script>")
+    assert not FLAG_RE.search(resp.get_data(as_text=True))
+    assert "ochiq murojaat topilmadi" in resp.get_data(as_text=True)
+
+
+@pytest.mark.parametrize("level", DARAJALAR)
+def test_bot_qoidasi_topshiriq_va_maslahatlarda_bor(ali, level):
+    ali.daraja(level)
+    assert unescape(ali.client.get(URL).get_data(as_text=True)).count(xss.BOT_QOIDASI) == 2
 
 
 def test_bot_sandboxda_bloklangan_hodisalarni_ozi_yuboradi(ali):
@@ -198,10 +214,10 @@ def test_sharhlar_har_bir_talabaga_alohida(ali, vali):
     assert "alining sharhi" not in vali.client.get(URL).get_data(as_text=True)
 
 
-def test_bir_brauzerda_boshqa_talaba_kirsa_sharh_qolmaydi(ali, vali):
+def test_bir_brauzerda_boshqa_talaba_kirsa_sharh_korinmaydi(ali, vali):
     yubor(ali, "sharh", sharh="alining sharhi")
-    ali.client.post("/kirish", data={"username": "vali", "password": "maxfiy123"})
-    assert sharhlar(ali) == []
+    ali.client.post("/kirish", data={"username": "vali", "password": PAROL})
+    assert "alining sharhi" not in ali.client.get(URL).get_data(as_text=True)
 
 
 def test_sharhlar_10_tadan_oshmaydi(ali):
@@ -216,15 +232,43 @@ def test_bosh_sharh_saqlanmaydi(ali):
     assert sharhlar(ali) == []
 
 
-def test_eng_katta_sharhlar_sessiya_cookiesini_buzmaydi(app, oqituvchi):
-    from conftest import Foydalanuvchi
-    talaba = Foydalanuvchi(app, "ў" * 32)
+def test_eng_katta_sharhlar_toliq_saqlanadi_va_cookiega_tushmaydi(ali):
+    matnlar = [chr(0x1F300 + i) * 150 for i in range(10)]
+    for matn in matnlar:
+        resp = yubor(ali, "sharh", sharh=matn + "ortiqcha")
+    assert sharhlar(ali) == matnlar
+    with ali.client.session_transaction() as s:
+        assert "xss_sharhlar" not in s
+    assert len(ali.client.get_cookie("session").value) < 1000
+    assert resp.status_code == 200
+
+
+def test_parallel_sharhlar_ham_10_tadan_oshmaydi(ali):
+    with ThreadPoolExecutor(8) as p:
+        list(p.map(lambda i: xss.sharh_qosh(ali.id, f"s{i}"), range(40)))
+    assert len(sharhlar(ali)) == MAX_SHARH
+
+
+def test_tozalash_va_chegara_boshqa_talabaga_tegmaydi(ali, vali):
+    yubor(vali, "sharh", sharh="valiniki")
     for i in range(12):
-        # har xil emoji — siqilishi qiyin
-        resp = yubor(talaba, "sharh", sharh="".join(chr(0x1F300 + (i * 37 + j * 53) % 700) for j in range(400)))
-        assert len(resp.headers["Set-Cookie"]) < 4093
-    assert 1 <= len(sharhlar(talaba)) <= MAX_SHARH
-    assert talaba.client.get(URL).status_code == 200
+        yubor(ali, "sharh", sharh=f"s{i}")
+    yubor(ali, "tozalash")
+    assert sharhlar(ali) == [] and sharhlar(vali) == ["valiniki"]
+
+
+def test_sharhlar_alohida_bazada(ali):
+    oldin = Path(core.DB_PATH).read_bytes()
+    yubor(ali, "sharh", sharh="alohida-baza")
+    assert b"alohida-baza" in (Path(core.DATA_DIR) / "lab_xss.db").read_bytes()
+    assert Path(core.DB_PATH).read_bytes() == oldin
+
+
+def test_sharhlar_chiqib_qayta_kirganda_saqlanadi(ali):
+    yubor(ali, "sharh", sharh="qolsin")
+    ali.client.get("/chiqish")
+    ali.client.post("/kirish", data={"username": "ali", "password": PAROL})
+    assert "qolsin" in sahna(ali.client.get(URL))
 
 
 # --------------------------------------------------------- Flag topshirish

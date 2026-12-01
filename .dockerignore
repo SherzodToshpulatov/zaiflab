@@ -1,0 +1,19 @@
+# ** — ichki papkalar uchun ham (Docker'da oddiy naqsh faqat ildizga mos keladi)
+data/
+__pycache__/
+**/__pycache__/
+*.pyc
+**/*.pyc
+.git/
+tests/
+.pytest_cache/
+**/.pytest_cache/
+*.zip
+**/*.zip
+
+# Maxfiy kalit, bazalar va lokal muhit boshqa joyda bo'lsa ham imagega tushmasin
+**/secret.key
+**/*.db
+.env
+.venv/
+venv/

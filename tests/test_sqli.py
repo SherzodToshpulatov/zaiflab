@@ -174,8 +174,8 @@ def test_sahifada_nazariya_maslahat_va_manba_kod_bor(ali, level):
     assert f"def daraja_{level}(con, form):" in html
 
 
-@pytest.mark.parametrize("level", DARAJALAR)
-def test_har_yechiladigan_darajada_3_4_ta_maslahat(ali, level):
+@pytest.mark.parametrize("level", list(core.LEVELS))
+def test_har_darajada_3_4_ta_maslahat(ali, level):
     ali.daraja(level)
     html = ali.client.get("/modul/sqli/").get_data(as_text=True)
     assert 3 <= html.count("-maslahatni ochish") <= 4
