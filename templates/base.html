@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}ZaifLab{% endblock %} — ZaifLab</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('index') }}"><span class="logo">⚠</span> Zaif<b>Lab</b></a>
+    {% if session.user_id %}
+    <nav>
+      <a href="{{ url_for('index') }}">Modullar</a>
+      {% if session.is_teacher %}<a href="{{ url_for('teacher') }}">O'qituvchi paneli</a>{% endif %}
+    </nav>
+    <form class="level-form" method="post" action="{{ url_for('set_level') }}">
+      <label>Daraja:</label>
+      <select name="level" onchange="this.form.submit()">
+        {% for key, name in LEVELS.items() %}
+        <option value="{{ key }}" {% if key == level %}selected{% endif %}>{{ name }}</option>
+        {% endfor %}
+      </select>
+      <noscript><button>OK</button></noscript>
+    </form>
+    <div class="user">👤 {{ session.username }} · <a href="{{ url_for('logout') }}">Chiqish</a></div>
+    {% endif %}
+  </header>
+
+  <main class="container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in messages %}<div class="alert alert-{{ cat }}">{{ msg }}</div>{% endfor %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="footer">
+    ⚠ ZaifLab ataylab zaif qilib yozilgan o'quv platformasi. Faqat lokal yoki izolyatsiya qilingan tarmoqda ishlating — internetga ochmang.
+    Bu yerda o'rganilgan usullarni faqat ruxsat berilgan tizimlarda qo'llang.
+  </footer>
+</body>
+</html>

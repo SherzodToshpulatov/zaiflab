@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Kirish{% endblock %}
+{% block content %}
+<div class="auth-box card">
+  <h1>Kirish</h1>
+  <form method="post">
+    <label>Login <input name="username" required autofocus></label>
+    <label>Parol <input name="password" type="password" required></label>
+    <button class="btn">Kirish</button>
+  </form>
+  <p class="muted">Hisobingiz yo'qmi? <a href="{{ url_for('register') }}">Ro'yxatdan o'ting</a></p>
+</div>
+{% endblock %}

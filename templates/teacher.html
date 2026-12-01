@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}O'qituvchi paneli{% endblock %}
+{% block content %}
+<h1>O'qituvchi paneli</h1>
+<p class="muted">Talabalar progressi. ✓ — yechilgan daraja.</p>
+{% set active = MODULES|selectattr('active')|list %}
+<div class="card">
+<table>
+  <thead>
+    <tr>
+      <th>Talaba</th>
+      {% for m in active %}<th>{{ m.title }}</th>{% endfor %}
+      <th>Jami</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for u in users %}
+    {% set row = table.get(u.id, {}) %}
+    <tr>
+      <td>{{ u.username }}</td>
+      {% for m in active %}
+      <td>
+        {% for l in ['oson', 'orta', 'qiyin'] %}
+          <span class="pill small {% if l in row.get(m.slug, []) %}done{% endif %}">{{ LEVELS[l][0] }}</span>
+        {% endfor %}
+      </td>
+      {% endfor %}
+      <td><b>{{ row.values()|map('length')|sum }}</b></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="{{ active|length + 2 }}" class="muted">Hali talabalar ro'yxatdan o'tmagan.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

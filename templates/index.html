@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Modullar{% endblock %}
+{% block content %}
+<h1>Laboratoriyalar</h1>
+<p class="muted">Darajani yuqoridagi menyudan tanlang. Har bir darajada flag topib, uni topshiring.
+"Xavfsiz" darajada himoyalangan kodni o'rganasiz.</p>
+
+<div class="grid">
+  {% for m in MODULES %}
+  <div class="card module {% if not m.active %}disabled{% endif %}">
+    <h3>{{ m.title }}</h3>
+    <p class="muted">{{ m.scenario }}</p>
+    {% if m.active %}
+      <div class="progress"><div style="width: {{ (progress.get(m.slug, 0) / 3 * 100)|round }}%"></div></div>
+      <p class="small">{{ progress.get(m.slug, 0) }} / 3 daraja yechildi</p>
+      <a class="btn" href="{{ url_for(m.slug + '.index') }}">Boshlash →</a>
+    {% else %}
+      <span class="badge">Tez orada</span>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}
