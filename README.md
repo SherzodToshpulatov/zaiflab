@@ -70,9 +70,14 @@ Bosh sahifadagi reyting ball bo'yicha tuziladi, teng bo'lsa shu ballga oldin yet
 - **Progress jadvali** va **CSV eksport** (Excel uchun UTF-8, har bir daraja yechilgan vaqti bilan).
 - **Parolni tiklash:** vaqtinchalik parol bir marta ko'rsatiladi, talabaning sessiyalari yopiladi va u
   kirgach parolni almashtirishi shart.
-- **Bloklangan hisoblar:** login xatolari (login + IP) bo'yicha progressiv kechiktiriladi: 1, 2, 4 ... 60 soniya,
+- **Bloklangan hisoblar:** login xatolari (login + manba: IP yoki tanish qurilma) bo'yicha progressiv kechiktiriladi: 1, 2, 4 ... 60 soniya,
   15 daqiqa xatosiz o'tsa noldan. Panelda hozir kutayotgan yoki kamida 3 marta adashgan hisoblar ko'rinadi,
-  «Ochish» tugmasi kutishni barcha IP lar uchun bekor qiladi (parol va sessiyalarga tegmaydi).
+  «Ochish» tugmasi kutishni barcha manbalar uchun bekor qiladi va tanish qurilmalarni unutadi
+  (parol va sessiyalarga tegmaydi).
+- **Tanish qurilma:** muvaffaqiyatli kirgan brauzer 30 kunlik imzolangan `qurilma` cookie'sini oladi (OWASP device
+  cookie). Undan kelgan urinishlar alohida sanaladi: begona qurilmadagi xatolar egasining kirishiga ta'sir qilmaydi.
+  Parol almashganda, tiklanganda yoki «Ochish» bosilganda shu loginning barcha cookie'lari bekor bo'ladi. Bitta
+  brauzerda bir nechta kishi ishlasa, faqat oxirgi kirgani tanish hisoblanadi.
 - O'qituvchi parolini unutsa, serverda:
   ```bash
   docker compose exec zaiflab python -c "import app, secrets
@@ -90,6 +95,21 @@ Ataylab zaif kod faqat `modules/` dagi `daraja_oson/orta/qiyin` funksiyalarida.
 - **Platforma:** sessiya va huquqlar har so'rovda bazadan tekshiriladi, login xatolari progressiv kechiktiriladi, boshqa saytdan
   kelgan POST rad etiladi, CSP va boshqa himoya headerlari qo'yilgan.
 - **Konteyner:** root emas, faqat o'qiladigan fayl tizimi, imtiyozlar olib tashlangan.
+
+### Mijoz IP'si
+
+IP faqat TCP ulanishdan olinadi. `X-Forwarded-For`, `X-Real-IP`, `Forwarded` kabi headerlarga ilova ham, gunicorn ham
+(`gunicorn.conf.py`) ishonmaydi. Oldiga teskari proxy qo'yilsa, hamma mijoz proxy IP'si bilan ko'rinadi.
+
+| Rejim | Ilova ko'radigan IP | Holat |
+|---|---|---|
+| `127.0.0.1:5000:5000` (standart), shu kompyuterdan | Docker tarmog'i shlyuzi (masalan, `172.18.0.1`), hamma uchun bitta | tekshirilgan (Linux, Docker Engine) |
+| `5000:5000`, boshqa qurilmadan, Linux + Docker Engine, IPv4 | mijozning haqiqiy IP'si kutiladi (iptables DNAT manbani o'zgartirmaydi) | **tekshirilmagan** |
+| `5000:5000`, Docker Desktop, rootless Docker, IPv6 yoki `userland-proxy` orqali | shlyuz/proxy IP'si bo'lishi mumkin | **tekshirilmagan** |
+
+O'zingiz tekshirish: boshqa qurilmadan mavjud loginga xato parol kiriting va darhol o'qituvchi panelidagi «Bloklangan
+hisoblar»ning «Manba» ustuniga qarang. U yerda shlyuz IP'si chiqsa, hamma mijoz bitta IP hisobida sanalyapti:
+tanish qurilmalar himoyalangan, lekin birinchi marta kirayotganlar bir-birining xatosi uchun (ko'pi bilan 60 s) kutadi.
 
 Zaxira nusxa: `data/` (yoki `zaiflab-data` volume). `secret.key` yo'qolsa, barcha flaglar o'zgaradi.
 

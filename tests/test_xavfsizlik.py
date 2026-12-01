@@ -178,7 +178,7 @@ def test_parallel_urinishlardan_faqat_bittasi_otadi(app, ali, soat):
     def urin():
         with app.app_context():
             tosiq.wait(timeout=5)
-            natija.append(core.urinish_boshla("ali", "10.0.0.9"))
+            natija.append(core.urinish_boshla("ali", "ip:10.0.0.9"))
     oqim = [threading.Thread(target=urin) for _ in range(8)]
     for t in oqim:
         t.start()
@@ -302,6 +302,8 @@ def test_eski_baza_migratsiya_qilinadi(app):
         CREATE TABLE solves (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id),
             module TEXT NOT NULL, level TEXT NOT NULL, solved_at TEXT DEFAULT CURRENT_TIMESTAMP, UNIQUE(user_id, module, level));
         INSERT INTO solves (user_id, module, level) VALUES (1, 'sqli', 'oson');
+        CREATE TABLE login_xatolari (login TEXT NOT NULL, ip TEXT NOT NULL, soni INTEGER NOT NULL, oxirgi REAL NOT NULL,
+            PRIMARY KEY (login, ip));
         CREATE TABLE urinishlar (kalit TEXT NOT NULL, vaqt REAL NOT NULL);
     """)
     for nom in ("eski", "eski2"):
@@ -313,8 +315,8 @@ def test_eski_baza_migratsiya_qilinadi(app):
     for t in oqim:
         t.join()
     core.init_db()
-    tokenlar = [r[0] for r in con.execute("SELECT sessiya FROM users")]
-    assert all(tokenlar) and len(set(tokenlar)) == 2
+    tokenlar = [t for r in con.execute("SELECT sessiya, qurilma_avlodi FROM users") for t in r]
+    assert all(tokenlar) and len(set(tokenlar)) == 4
     c = app.test_client()
     assert kir(c, "eski").status_code == 302 and kirgan(c)
     assert con.execute("SELECT COUNT(*) FROM solves").fetchone() == (1,)

@@ -189,7 +189,7 @@ def test_bloklangan_korinadi_va_bir_tugma_bilan_ochiladi(app, oqituvchi, ali, va
     url = ochish_urli(oqituvchi)[0]
     resp = oqituvchi.client.post(url)
     assert resp.status_code == 302 and resp.headers["Location"] == "/oqituvchi"
-    assert "ali hisobi ochildi." in oqituvchi.client.get("/oqituvchi").get_data(as_text=True)
+    assert "ali hisobi ochildi, tanish qurilmalari bekor qilindi." in oqituvchi.client.get("/oqituvchi").get_data(as_text=True)
     assert [q[0] for q in bloklangan(oqituvchi)] == ["vali"]  # faqat ali, lekin barcha IP lari
     for ip in ("127.0.0.1", "10.0.0.9"):
         assert app.test_client().post("/kirish", data={"username": "ali", "password": PAROL},

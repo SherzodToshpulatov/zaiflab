@@ -2,7 +2,7 @@ services:
   zaiflab:
     build: .
     # Faqat shu kompyuterdan kirish mumkin. Sinf tarmog'ida ishlatish uchun
-    # "127.0.0.1:5000:5000" ni "5000:5000" ga o'zgartiring — lekin internetga OCHMANG.
+    # "127.0.0.1:5000:5000" ni "5000:5000" ga o'zgartiring (mijoz IP'si haqida: README) — lekin internetga OCHMANG.
     ports:
       - "127.0.0.1:5000:5000"
     volumes:

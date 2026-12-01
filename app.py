@@ -15,6 +15,7 @@ from modules import MODULES, register_modules
 MAX_FLAG_UZUNLIGI = 100
 MIN_PAROL, MAX_PAROL = 8, 128
 REYTING_SONI = 20
+QURILMA_COOKIE = "qurilma"
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = core.load_secret_key()
@@ -142,12 +143,26 @@ def kutish_javobi(shablon, soniya, **kw):
     return render_template(shablon, **kw), 429, {"Retry-After": str(soniya)}
 
 
+def urinish_manbasi(user):
+    """Tanish qurilma yoki IP. IP — faqat TCP ulanishniki: X-Forwarded-For kabi headerlarni mijoz
+    o'zi yozadi, ularga ishonilmaydi (ProxyFix ishlatilmaydi)."""
+    nonce = core.qurilma_tekshir(user, request.cookies.get(QURILMA_COOKIE))
+    return f"qurilma:{nonce}" if nonce else f"ip:{request.remote_addr}"
+
+
+def tanish_qurilma(resp, user):
+    resp.set_cookie(QURILMA_COOKIE, core.qurilma_yarat(user), max_age=core.QURILMA_MUDDATI,
+                    httponly=True, samesite="Lax")
+    return resp
+
+
 def parol_ornat(user_id, parol, almashtirish=False):
-    """Yangi parol va yangi sessiya belgisi: barcha ochiq sessiyalar bekor bo'ladi."""
+    """Yangi parol: barcha ochiq sessiyalar va tanish qurilmalar bekor bo'ladi."""
     sessiya = core.yangi_sessiya()
     db = core.get_db()
-    db.execute("UPDATE users SET password_hash = ?, sessiya = ?, parol_almashtirish = ? WHERE id = ?",
-               (generate_password_hash(parol), sessiya, int(almashtirish), user_id))
+    db.execute("UPDATE users SET password_hash = ?, sessiya = ?, parol_almashtirish = ?, "
+               "qurilma_avlodi = ? WHERE id = ?",
+               (generate_password_hash(parol), sessiya, int(almashtirish), core.yangi_sessiya(), user_id))
     db.commit()
     return sessiya
 
@@ -173,8 +188,9 @@ def register():
                 # Birinchi ro'yxatdan o'tgan foydalanuvchi — o'qituvchi
                 is_first = db.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0
                 db.execute(
-                    "INSERT INTO users (username, password_hash, is_teacher, sessiya) VALUES (?, ?, ?, ?)",
-                    (username, password_hash, int(is_first), core.yangi_sessiya()),
+                    "INSERT INTO users (username, password_hash, is_teacher, sessiya, qurilma_avlodi) "
+                    "VALUES (?, ?, ?, ?, ?)",
+                    (username, password_hash, int(is_first), core.yangi_sessiya(), core.yangi_sessiya()),
                 )
                 db.commit()
             except sqlite3.IntegrityError:
@@ -192,22 +208,23 @@ def login():
     if request.method == "POST":
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")[:MAX_PAROL + 1]
-        ruxsat, soniya = core.urinish_boshla(username, request.remote_addr)
-        if not ruxsat:
-            return kutish_javobi("login.html", soniya)
         user = core.get_db().execute(
             "SELECT * FROM users WHERE username = ?", (username,)
         ).fetchone()
+        manba = urinish_manbasi(user)
+        ruxsat, soniya = core.urinish_boshla(username, manba)
+        if not ruxsat:
+            return kutish_javobi("login.html", soniya)
         togri = check_password_hash(user["password_hash"] if user else _SOXTA_HASH, password)
         if user and togri:
-            core.urinish_tozala(username, request.remote_addr)
+            core.urinish_tozala(username, manba)
             session.clear()
             session["user_id"] = user["id"]
             session["username"] = user["username"]
             session["is_teacher"] = bool(user["is_teacher"])
             session["sessiya"] = user["sessiya"]
             session["level"] = "oson"
-            return redirect(url_for("index"))
+            return tanish_qurilma(redirect(url_for("index")), user)
         flash(f"Login yoki parol noto'g'ri. Keyingi urinish {soniya} soniyadan keyin.", "danger")
     return render_template("login.html")
 
@@ -231,12 +248,13 @@ def change_password():
     if request.method == "POST":
         eski = request.form.get("eski", "")[:MAX_PAROL + 1]
         yangi = request.form.get("yangi", "")
-        ruxsat, soniya = core.urinish_boshla(g.user["username"], request.remote_addr)
+        manba = urinish_manbasi(g.user)
+        ruxsat, soniya = core.urinish_boshla(g.user["username"], manba)
         if not ruxsat:
             return kutish_javobi("password.html", soniya, min_parol=MIN_PAROL, max_parol=MAX_PAROL)
         togri = check_password_hash(g.user["password_hash"], eski)
         if togri:  # yangi parol yaroqsiz bo'lsa ham, bu xato urinish emas
-            core.urinish_tozala(g.user["username"], request.remote_addr)
+            core.urinish_tozala(g.user["username"], manba)
         if not togri:
             flash(f"Joriy parol noto'g'ri. Keyingi urinish {soniya} soniyadan keyin.", "danger")
         elif parol_xatosi(yangi) or yangi == eski:
@@ -244,7 +262,8 @@ def change_password():
         else:
             session["sessiya"] = parol_ornat(g.user["id"], yangi)
             flash("Parol almashtirildi. Boshqa qurilmalardagi sessiyalar yopildi.", "success")
-            return redirect(url_for("index"))
+            # Eski cookie'lar bekor bo'ldi; parolni hozirgina isbotlagan brauzer yangisini oladi
+            return tanish_qurilma(redirect(url_for("index")), core.load_user())
     return render_template("password.html", min_parol=MIN_PAROL, max_parol=MAX_PAROL)
 
 
@@ -306,8 +325,9 @@ def unlock_account(user_id):
     user = core.get_db().execute("SELECT username FROM users WHERE id = ?", (user_id,)).fetchone()
     if user is None:
         abort(404)
+    core.qurilmalarni_bekor_qil(user_id)
     core.urinish_tozala(user["username"])
-    flash(f"{user['username']} hisobi ochildi.", "success")
+    flash(f"{user['username']} hisobi ochildi, tanish qurilmalari bekor qilindi.", "success")
     return redirect(url_for("teacher"))
 
 

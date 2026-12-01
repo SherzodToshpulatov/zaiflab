@@ -12,14 +12,15 @@
 {% endif %}
 <div class="card">
 <h2>Bloklangan hisoblar</h2>
+<p class="muted">«Ochish» kutishni bekor qiladi va hisobning barcha tanish qurilmalarini unutadi.</p>
 {% if bloklangan %}
 <table class="bloklangan">
-  <thead><tr><th>Login</th><th>IP</th><th>Xato urinish</th><th>Holat</th><th></th></tr></thead>
+  <thead><tr><th>Login</th><th>Manba</th><th>Xato urinish</th><th>Holat</th><th></th></tr></thead>
   <tbody>
     {% for b in bloklangan %}{% for x in b.manbalar %}
     <tr>
       <td>{{ b.username }}</td>
-      <td><code>{{ x.ip }}</code></td>
+      <td><code>{{ x.nomi }}</code></td>
       <td>{{ x.soni }}</td>
       <td>{% if x.qolgan %}yana {{ x.qolgan }} s kutadi{% else %}kutish tugagan{% endif %}</td>
       <td>{% if loop.first %}<form method="post" action="{{ url_for('unlock_account', user_id=b.id) }}"><button class="link">Ochish</button></form>{% endif %}</td>

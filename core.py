@@ -7,12 +7,13 @@ import hashlib
 import hmac
 import math
 import os
+import re
 import secrets
 import sqlite3
 import time
 from functools import wraps
 
-from flask import flash, g, redirect, request, session, url_for
+from flask import current_app, flash, g, redirect, request, session, url_for
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.environ.get("ZAIFLAB_DATA", os.path.join(BASE_DIR, "data"))
@@ -29,6 +30,7 @@ SOLVABLE_LEVELS = ["oson", "orta", "qiyin"]
 # Login xatolari (soniya)
 MAX_KECHIKISH = 60
 XATO_OYNASI = 15 * 60  # shuncha vaqt xato bo'lmasa, hisob noldan boshlanadi
+QURILMA_MUDDATI = 30 * 24 * 3600
 BLOK_CHEGARASI = 3  # shuncha xatodan keyin o'qituvchi panelida kutish tugagach ham ko'rinadi
 
 
@@ -106,14 +108,17 @@ def init_db():
         )
         """
     )
+    # Kechiktirish hisobi vaqtinchalik: eski tuzilishdagi jadval (ip ustunli) qayta yaratiladi
+    if "ip" in {r[1] for r in con.execute("PRAGMA table_info(login_xatolari)")}:
+        con.execute("DROP TABLE login_xatolari")
     con.execute(
         """
         CREATE TABLE IF NOT EXISTS login_xatolari (
             login TEXT NOT NULL,
-            ip TEXT NOT NULL,
+            manba TEXT NOT NULL,
             soni INTEGER NOT NULL,
             oxirgi REAL NOT NULL,
-            PRIMARY KEY (login, ip)
+            PRIMARY KEY (login, manba)
         )
         """
     )
@@ -124,8 +129,11 @@ def init_db():
         con.execute("ALTER TABLE users ADD COLUMN sessiya TEXT NOT NULL DEFAULT ''")
     if "parol_almashtirish" not in ustunlar:
         con.execute("ALTER TABLE users ADD COLUMN parol_almashtirish INTEGER NOT NULL DEFAULT 0")
-    for (user_id,) in con.execute("SELECT id FROM users WHERE sessiya = ''").fetchall():
-        con.execute("UPDATE users SET sessiya = ? WHERE id = ?", (yangi_sessiya(), user_id))
+    if "qurilma_avlodi" not in ustunlar:
+        con.execute("ALTER TABLE users ADD COLUMN qurilma_avlodi TEXT NOT NULL DEFAULT ''")
+    for ustun in ("sessiya", "qurilma_avlodi"):
+        for (user_id,) in con.execute(f"SELECT id FROM users WHERE {ustun} = ''").fetchall():
+            con.execute(f"UPDATE users SET {ustun} = ? WHERE id = ?", (yangi_sessiya(), user_id))
     con.execute("COMMIT")
     con.close()
 
@@ -149,10 +157,10 @@ def qolgan_kutish(soni, oxirgi, vaqt):
     return max(0, min(math.ceil(oxirgi + kechikish(soni) - vaqt), kechikish(soni)))
 
 
-def urinish_boshla(username, ip):
+def urinish_boshla(username, manba):
     """(ruxsat, soniya): rad etilsa — qolgan kutish, ruxsat bo'lsa — xato chiqqandagi kutish.
 
-    Hisob (login + IP) juftligi bo'yicha. Server uxlamaydi (worker band bo'lmasin), erta kelgan
+    Hisob (login + manba) bo'yicha; manba — tanish qurilma yoki IP. Server uxlamaydi (worker band bo'lmasin), erta kelgan
     so'rovni rad etadi. Rad etilgan so'rov sanalmaydi va kutishni uzaytirmaydi. Urinish parol
     tekshirilishidan oldin yoziladi: parallel so'rovlar bilan chetlab o'tib bo'lmaydi.
     """
@@ -161,22 +169,27 @@ def urinish_boshla(username, ip):
     vaqt = hozir()  # qulf olingandan keyin
     db.execute("DELETE FROM login_xatolari WHERE oxirgi NOT BETWEEN ? AND ?",
                (vaqt - XATO_OYNASI, vaqt + MAX_KECHIKISH))
-    row = db.execute("SELECT soni, oxirgi FROM login_xatolari WHERE login = ? AND ip = ?", (login, ip)).fetchone()
+    row = db.execute("SELECT soni, oxirgi FROM login_xatolari WHERE login = ? AND manba = ?", (login, manba)).fetchone()
     qolgan = qolgan_kutish(row["soni"], row["oxirgi"], vaqt) if row else 0
     soni = row["soni"] + 1 if row else 1
     if not qolgan:
-        db.execute("INSERT OR REPLACE INTO login_xatolari (login, ip, soni, oxirgi) VALUES (?, ?, ?, ?)",
-                   (login, ip, soni, vaqt))
+        db.execute("INSERT OR REPLACE INTO login_xatolari (login, manba, soni, oxirgi) VALUES (?, ?, ?, ?)",
+                   (login, manba, soni, vaqt))
     db.commit()
     return (False, qolgan) if qolgan else (True, kechikish(soni))
 
 
-def urinish_tozala(username, ip=None):
-    """ip=None — barcha IP lar bo'yicha (o'qituvchi hisobni ochganda)."""
+def urinish_tozala(username, manba=None):
+    """manba=None — barcha manbalar bo'yicha (o'qituvchi hisobni ochganda)."""
     db = get_db()
-    db.execute("DELETE FROM login_xatolari WHERE login = ? AND (? IS NULL OR ip = ?)",
-               (login_kaliti(username), ip, ip))
+    db.execute("DELETE FROM login_xatolari WHERE login = ? AND (? IS NULL OR manba = ?)",
+               (login_kaliti(username), manba, manba))
     db.commit()
+
+
+def manba_nomi(manba):
+    tur, _, qiymat = manba.partition(":")
+    return qiymat if tur == "ip" else "tanish qurilma"
 
 
 def bloklangan_hisoblar():
@@ -186,14 +199,49 @@ def bloklangan_hisoblar():
     """
     vaqt, db = hozir(), get_db()
     xatolar = {}
-    for x in db.execute("SELECT * FROM login_xatolari WHERE oxirgi BETWEEN ? AND ? ORDER BY ip",
+    for x in db.execute("SELECT * FROM login_xatolari WHERE oxirgi BETWEEN ? AND ? ORDER BY manba",
                         (vaqt - XATO_OYNASI, vaqt + MAX_KECHIKISH)):
         qolgan = qolgan_kutish(x["soni"], x["oxirgi"], vaqt)
         if qolgan or x["soni"] >= BLOK_CHEGARASI:
-            xatolar.setdefault(x["login"], []).append({"ip": x["ip"], "soni": x["soni"], "qolgan": qolgan})
+            xatolar.setdefault(x["login"], []).append({"nomi": manba_nomi(x["manba"]), "soni": x["soni"], "qolgan": qolgan})
     users = db.execute("SELECT id, username FROM users ORDER BY username").fetchall()
     return [{"id": u["id"], "username": u["username"], "manbalar": xatolar[login_kaliti(u["username"])]}
             for u in users if login_kaliti(u["username"]) in xatolar]
+
+
+# ------------------------------------------------ Tanish qurilma (OWASP device cookie)
+# Cookie: nonce.vaqt.imzo. Imzo login va foydalanuvchining joriy "avlodi"ga bog'langan: avlod
+# almashsa, shu loginning barcha cookie'lari bekor bo'ladi. Cookie parol o'rnini bosmaydi, faqat
+# urinishlar qaysi hisobda sanalishini belgilaydi.
+
+def _qurilma_imzosi(user, nonce, vaqt):
+    asosiy = current_app.config["SECRET_KEY"].encode()
+    kalit = hmac.new(asosiy, b"zaiflab:tanish-qurilma:v1", hashlib.sha256).digest()
+    xabar = "\n".join((login_kaliti(user["username"]), user["qurilma_avlodi"], nonce, vaqt))
+    return hmac.new(kalit, xabar.encode(), hashlib.sha256).hexdigest()
+
+
+def qurilma_yarat(user):
+    nonce, vaqt = secrets.token_hex(16), str(int(hozir()))
+    return f"{nonce}.{vaqt}.{_qurilma_imzosi(user, nonce, vaqt)}"
+
+
+def qurilma_tekshir(user, cookie):
+    """Cookie shu foydalanuvchiniki va yaroqli bo'lsa — nonce, aks holda None."""
+    m = re.fullmatch(r"([0-9a-f]{32})\.([0-9]{1,12})\.([0-9a-f]{64})", cookie or "")
+    if user is None or m is None:
+        return None
+    nonce, vaqt, imzo = m.groups()
+    if not hmac.compare_digest(imzo, _qurilma_imzosi(user, nonce, vaqt)):
+        return None
+    # Muddat brauzerga ishonmay, serverda ham tekshiriladi
+    return nonce if -MAX_KECHIKISH <= hozir() - int(vaqt) < QURILMA_MUDDATI else None
+
+
+def qurilmalarni_bekor_qil(user_id):
+    db = get_db()
+    db.execute("UPDATE users SET qurilma_avlodi = ? WHERE id = ?", (yangi_sessiya(), user_id))
+    db.commit()
 
 
 # ------------------------------------------------------------ Sessiya va huquqlar
@@ -241,7 +289,6 @@ def current_level():
 
 def make_flag(user_id, module, level):
     """Har bir talaba uchun alohida flag — flaglarni bir-biriga uzatib bo'lmaydi."""
-    from flask import current_app
     key = current_app.config["SECRET_KEY"].encode()
     msg = f"{user_id}:{module}:{level}".encode()
     digest = hmac.new(key, msg, hashlib.sha256).hexdigest()[:16]
