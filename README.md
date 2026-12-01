@@ -38,8 +38,8 @@ Har bir darajada **talabaga xos flag** (`ZAIF{...}`) bor — flaglarni bir-birig
 
 - [x] SQL Injection — BozorUz do'konida qidiruv
 - [x] XSS — mahsulot sharhlari
-- [ ] IDOR — boshqa mijozning buyurtmasi
-- [ ] Kuchsiz autentifikatsiya — TezPay
+- [x] IDOR — boshqa mijozning buyurtmasi
+- [x] Kuchsiz autentifikatsiya — TezPay
 - [ ] CSRF — TezPay pul o'tkazmasi
 - [ ] Fayl yuklash
 - [ ] Command Injection
@@ -55,6 +55,8 @@ core.py           — baza, autentifikatsiya, flag generatsiyasi
 modules/          — laboratoriyalar (ATAYLAB ZAIF kod faqat shu yerda)
   sqli.py
   xss.py
+  idor.py
+  auth.py
 templates/, static/
 ```
 
