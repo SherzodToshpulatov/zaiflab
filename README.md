@@ -42,10 +42,10 @@ Har bir darajada **talabaga xos flag** (`ZAIF{...}`) bor — flaglarni bir-birig
 - [x] Kuchsiz autentifikatsiya — TezPay
 - [x] CSRF — TezPay pul o'tkazmasi
 - [x] Fayl yuklash
-- [ ] Command Injection
-- [ ] JWT zaifliklari
-- [ ] SSRF
-- [ ] Path Traversal
+- [x] Command Injection
+- [x] JWT zaifliklari
+- [x] SSRF
+- [x] Path Traversal
 
 ## Arxitektura
 
@@ -59,6 +59,10 @@ modules/          — laboratoriyalar (ATAYLAB ZAIF kod faqat shu yerda)
   auth.py
   csrf.py
   upload.py
+  cmdi.py
+  jwt.py
+  ssrf.py
+  path.py
 templates/, static/
 ```
 

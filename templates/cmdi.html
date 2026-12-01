@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Command Injection{% endblock %}
+{% block content %}
+<div class="module-head">
+  <h1>Command Injection <span class="badge level-{{ level }}">{{ LEVELS[level] }}</span></h1>
+  <div class="solved">
+    {% for l in ['oson', 'orta', 'qiyin'] %}
+      <span class="pill {% if l in solved %}done{% endif %}">{{ LEVELS[l] }} {% if l in solved %}✓{% endif %}</span>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="two-col">
+  <section>
+    <div class="card shop">
+      <h2>🖧 TezPay admin — ping vositasi</h2>
+      <form method="post">
+        <label>IP manzil yoki domen
+          <input name="host" value="{{ host }}" maxlength="{{ max_kirish }}" placeholder="127.0.0.1" autocomplete="off">
+        </label>
+        <button class="btn">Ping</button>
+      </form>
+      {% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
+      {% if chiqish is not none %}<pre class="code">{{ chiqish }}</pre>{% endif %}
+    </div>
+
+    <div class="card">
+      <h3>🚩 Flagni topshirish</h3>
+      <p class="small muted">Vazifa: serverdagi <code>/flag.txt</code> faylini o'qing. Format: <code>ZAIF{...}</code></p>
+      <form method="post" action="{{ url_for('submit_flag') }}" class="inline">
+        <input type="hidden" name="module" value="{{ module }}">
+        <input name="flag" placeholder="ZAIF{...}" required>
+        <button class="btn">Tekshirish</button>
+      </form>
+    </div>
+  </section>
+
+  <aside>
+    <details class="card" open>
+      <summary><h3>📖 Nazariya</h3></summary>
+      <p><b>Command Injection</b> — foydalanuvchi kiritgan matn operatsion tizim buyrug'iga qo'shilganda yuzaga
+        keladi. Hujumchi <code>;</code>, <code>&amp;&amp;</code>, <code>|</code> yoki <code>$()</code> bilan o'z buyrug'ini bajaradi.</p>
+      <p>OWASP Top 10 ro'yxatida <b>A03: Injection</b> toifasiga kiradi.</p>
+      <p><b>Asosiy himoya:</b> shell'dan foydalanmaslik (argumentlar ro'yxati) va kirishni oq ro'yxat bilan tekshirish.</p>
+      <p class="small muted">Terminal — simulyatsiya: ping, ls, cat, whoami, id, pwd. Haqiqiy buyruq bajarilmaydi.</p>
+    </details>
+
+    <details class="card">
+      <summary><h3>💡 Maslahatlar</h3></summary>
+      <ol class="hints">
+        {% for h in hints %}
+        <li><details><summary>{{ loop.index }}-maslahatni ochish</summary><p>{{ h }}</p></details></li>
+        {% endfor %}
+      </ol>
+    </details>
+
+    <details class="card">
+      <summary><h3>🔍 Manba kodni ko'rish</h3></summary>
+      <pre class="code">{{ source }}</pre>
+    </details>
+  </aside>
+</div>
+{% endblock %}
