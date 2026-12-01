@@ -14,7 +14,7 @@ docker compose up --build
 ```
 Brauzerda oching: http://127.0.0.1:5000
 
-**Docker'siz:**
+**Docker'siz** — Python **3.10+** va SQLite **3.35+** kerak (Docker imageda Python 3.14):
 ```bash
 pip install -r requirements.txt
 python app.py
