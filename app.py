@@ -137,8 +137,9 @@ def parol_xatosi(parol):
     return None
 
 
-def urinish_kaliti(username):
-    return f"{username.lower()[:32]}|{request.remote_addr}"
+def kutish_javobi(shablon, soniya, **kw):
+    flash(f"Xato urinishlar ko'p. {soniya} soniyadan keyin qayta urining.", "danger")
+    return render_template(shablon, **kw), 429, {"Retry-After": str(soniya)}
 
 
 def parol_ornat(user_id, parol, almashtirish=False):
@@ -188,30 +189,27 @@ def register():
 
 @app.route("/kirish", methods=["GET", "POST"])
 def login():
-    status = 200
     if request.method == "POST":
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")[:MAX_PAROL + 1]
-        kalit = urinish_kaliti(username)
-        if not core.urinish_mumkin(kalit):
-            flash("Juda ko'p urinish. 5 daqiqadan keyin qayta urining.", "danger")
-            status = 429
-        else:
-            user = core.get_db().execute(
-                "SELECT * FROM users WHERE username = ?", (username,)
-            ).fetchone()
-            togri = check_password_hash(user["password_hash"] if user else _SOXTA_HASH, password)
-            if user and togri:
-                core.urinish_tozala(kalit)
-                session.clear()
-                session["user_id"] = user["id"]
-                session["username"] = user["username"]
-                session["is_teacher"] = bool(user["is_teacher"])
-                session["sessiya"] = user["sessiya"]
-                session["level"] = "oson"
-                return redirect(url_for("index"))
-            flash("Login yoki parol noto'g'ri.", "danger")
-    return render_template("login.html"), status
+        ruxsat, soniya = core.urinish_boshla(username, request.remote_addr)
+        if not ruxsat:
+            return kutish_javobi("login.html", soniya)
+        user = core.get_db().execute(
+            "SELECT * FROM users WHERE username = ?", (username,)
+        ).fetchone()
+        togri = check_password_hash(user["password_hash"] if user else _SOXTA_HASH, password)
+        if user and togri:
+            core.urinish_tozala(username, request.remote_addr)
+            session.clear()
+            session["user_id"] = user["id"]
+            session["username"] = user["username"]
+            session["is_teacher"] = bool(user["is_teacher"])
+            session["sessiya"] = user["sessiya"]
+            session["level"] = "oson"
+            return redirect(url_for("index"))
+        flash(f"Login yoki parol noto'g'ri. Keyingi urinish {soniya} soniyadan keyin.", "danger")
+    return render_template("login.html")
 
 
 @app.route("/chiqish", methods=["POST"])
@@ -230,24 +228,24 @@ def logout():
 @app.route("/parol", methods=["GET", "POST"])
 @core.login_required
 def change_password():
-    status = 200
     if request.method == "POST":
         eski = request.form.get("eski", "")[:MAX_PAROL + 1]
         yangi = request.form.get("yangi", "")
-        kalit = urinish_kaliti(g.user["username"])
-        if not core.urinish_mumkin(kalit):
-            flash("Juda ko'p urinish. 5 daqiqadan keyin qayta urining.", "danger")
-            status = 429
-        elif not check_password_hash(g.user["password_hash"], eski):
-            flash("Joriy parol noto'g'ri.", "danger")
+        ruxsat, soniya = core.urinish_boshla(g.user["username"], request.remote_addr)
+        if not ruxsat:
+            return kutish_javobi("password.html", soniya, min_parol=MIN_PAROL, max_parol=MAX_PAROL)
+        togri = check_password_hash(g.user["password_hash"], eski)
+        if togri:  # yangi parol yaroqsiz bo'lsa ham, bu xato urinish emas
+            core.urinish_tozala(g.user["username"], request.remote_addr)
+        if not togri:
+            flash(f"Joriy parol noto'g'ri. Keyingi urinish {soniya} soniyadan keyin.", "danger")
         elif parol_xatosi(yangi) or yangi == eski:
             flash(parol_xatosi(yangi) or "Yangi parol eskisidan farq qilsin.", "danger")
         else:
-            core.urinish_tozala(kalit)
             session["sessiya"] = parol_ornat(g.user["id"], yangi)
             flash("Parol almashtirildi. Boshqa qurilmalardagi sessiyalar yopildi.", "success")
             return redirect(url_for("index"))
-    return render_template("password.html", min_parol=MIN_PAROL, max_parol=MAX_PAROL), status
+    return render_template("password.html", min_parol=MIN_PAROL, max_parol=MAX_PAROL)
 
 
 @app.route("/daraja", methods=["POST"])
@@ -288,12 +286,29 @@ def submit_flag():
 
 # --------------------------------------------------------- O'qituvchi paneli
 
+def oqituvchi_sahifasi(tiklangan=None):
+    users, table = talabalar_progressi()
+    return render_template("teacher.html", users=users, table=table, tiklangan=tiklangan,
+                           bloklangan=core.bloklangan_hisoblar())
+
+
 @app.route("/oqituvchi")
 @core.login_required
 @core.teacher_required
 def teacher():
-    users, table = talabalar_progressi()
-    return render_template("teacher.html", users=users, table=table, tiklangan=None)
+    return oqituvchi_sahifasi()
+
+
+@app.route("/oqituvchi/ochish/<int(max=2147483647):user_id>", methods=["POST"])
+@core.login_required
+@core.teacher_required
+def unlock_account(user_id):
+    user = core.get_db().execute("SELECT username FROM users WHERE id = ?", (user_id,)).fetchone()
+    if user is None:
+        abort(404)
+    core.urinish_tozala(user["username"])
+    flash(f"{user['username']} hisobi ochildi.", "success")
+    return redirect(url_for("teacher"))
 
 
 def csv_katak(matn):
@@ -333,10 +348,9 @@ def reset_password(user_id):
         abort(404)
     parol = secrets.token_urlsafe(9)
     parol_ornat(user["id"], parol, almashtirish=True)
-    core.urinish_tozala(user["username"].lower() + "|", prefiks=True)
-    users, table = talabalar_progressi()
+    core.urinish_tozala(user["username"])
     # Parol flash orqali emas, to'g'ridan-to'g'ri sahifada: flash cookie'da ochiq saqlanadi
-    return render_template("teacher.html", users=users, table=table, tiklangan=(user["username"], parol))
+    return oqituvchi_sahifasi(tiklangan=(user["username"], parol))
 
 
 if __name__ == "__main__":

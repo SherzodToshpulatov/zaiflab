@@ -10,6 +10,27 @@
   Parol faqat hozir ko'rinadi. Talaba kirgach, uni almashtirishi shart. Eski sessiyalari yopildi.
 </div>
 {% endif %}
+<div class="card">
+<h2>Bloklangan hisoblar</h2>
+{% if bloklangan %}
+<table class="bloklangan">
+  <thead><tr><th>Login</th><th>IP</th><th>Xato urinish</th><th>Holat</th><th></th></tr></thead>
+  <tbody>
+    {% for b in bloklangan %}{% for x in b.manbalar %}
+    <tr>
+      <td>{{ b.username }}</td>
+      <td><code>{{ x.ip }}</code></td>
+      <td>{{ x.soni }}</td>
+      <td>{% if x.qolgan %}yana {{ x.qolgan }} s kutadi{% else %}kutish tugagan{% endif %}</td>
+      <td>{% if loop.first %}<form method="post" action="{{ url_for('unlock_account', user_id=b.id) }}"><button class="link">Ochish</button></form>{% endif %}</td>
+    </tr>
+    {% endfor %}{% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="muted">Bloklangan hisob yo'q.</p>
+{% endif %}
+</div>
 {% set active = MODULES|selectattr('active')|list %}
 <div class="card keng">
 <table>

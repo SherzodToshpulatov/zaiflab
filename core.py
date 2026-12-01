@@ -5,6 +5,7 @@ Ataylab zaif kod faqat modules/ papkasidagi laboratoriyalarda.
 """
 import hashlib
 import hmac
+import math
 import os
 import secrets
 import sqlite3
@@ -25,8 +26,10 @@ LEVELS = {
 }
 SOLVABLE_LEVELS = ["oson", "orta", "qiyin"]
 
-MAX_URINISH = 10
-URINISH_OYNASI = 5 * 60  # soniya
+# Login xatolari (soniya)
+MAX_KECHIKISH = 60
+XATO_OYNASI = 15 * 60  # shuncha vaqt xato bo'lmasa, hisob noldan boshlanadi
+BLOK_CHEGARASI = 3  # shuncha xatodan keyin o'qituvchi panelida kutish tugagach ham ko'rinadi
 
 
 def load_secret_key():
@@ -103,7 +106,18 @@ def init_db():
         )
         """
     )
-    con.execute("CREATE TABLE IF NOT EXISTS urinishlar (kalit TEXT NOT NULL, vaqt REAL NOT NULL)")
+    con.execute(
+        """
+        CREATE TABLE IF NOT EXISTS login_xatolari (
+            login TEXT NOT NULL,
+            ip TEXT NOT NULL,
+            soni INTEGER NOT NULL,
+            oxirgi REAL NOT NULL,
+            PRIMARY KEY (login, ip)
+        )
+        """
+    )
+    con.execute("DROP TABLE IF EXISTS urinishlar")  # eski cheklovning vaqtinchalik jadvali
     # Eski bazalar uchun migratsiya
     ustunlar = {r[1] for r in con.execute("PRAGMA table_info(users)")}
     if "sessiya" not in ustunlar:
@@ -116,27 +130,70 @@ def init_db():
     con.close()
 
 
-# ------------------------------------------------- Login urinishlari cheklovi
+# --------------------------------------- Login urinishlari: progressiv kechiktirish
 
-def urinish_mumkin(kalit):
-    """Urinishni sanaydi (5 daqiqada 10 ta). Tekshirish va yozish bitta tranzaksiyada."""
-    db, hozir = get_db(), time.time()
+def hozir():
+    return time.time()
+
+
+def login_kaliti(username):
+    return username.lower()[:32]
+
+
+def kechikish(soni):
+    """soni-xatodan keyingi kutish: 1, 2, 4, 8 ... soniya, ko'pi bilan MAX_KECHIKISH."""
+    return min(2 ** min(soni - 1, 30), MAX_KECHIKISH)
+
+
+def qolgan_kutish(soni, oxirgi, vaqt):
+    return max(0, min(math.ceil(oxirgi + kechikish(soni) - vaqt), kechikish(soni)))
+
+
+def urinish_boshla(username, ip):
+    """(ruxsat, soniya): rad etilsa — qolgan kutish, ruxsat bo'lsa — xato chiqqandagi kutish.
+
+    Hisob (login + IP) juftligi bo'yicha. Server uxlamaydi (worker band bo'lmasin), erta kelgan
+    so'rovni rad etadi. Rad etilgan so'rov sanalmaydi va kutishni uzaytirmaydi. Urinish parol
+    tekshirilishidan oldin yoziladi: parallel so'rovlar bilan chetlab o'tib bo'lmaydi.
+    """
+    db, login = get_db(), login_kaliti(username)
     db.execute("BEGIN IMMEDIATE")
-    db.execute("DELETE FROM urinishlar WHERE vaqt <= ?", (hozir - URINISH_OYNASI,))
-    soni = db.execute("SELECT COUNT(*) FROM urinishlar WHERE kalit = ?", (kalit,)).fetchone()[0]
-    if soni < MAX_URINISH:
-        db.execute("INSERT INTO urinishlar VALUES (?, ?)", (kalit, hozir))
+    vaqt = hozir()  # qulf olingandan keyin
+    db.execute("DELETE FROM login_xatolari WHERE oxirgi NOT BETWEEN ? AND ?",
+               (vaqt - XATO_OYNASI, vaqt + MAX_KECHIKISH))
+    row = db.execute("SELECT soni, oxirgi FROM login_xatolari WHERE login = ? AND ip = ?", (login, ip)).fetchone()
+    qolgan = qolgan_kutish(row["soni"], row["oxirgi"], vaqt) if row else 0
+    soni = row["soni"] + 1 if row else 1
+    if not qolgan:
+        db.execute("INSERT OR REPLACE INTO login_xatolari (login, ip, soni, oxirgi) VALUES (?, ?, ?, ?)",
+                   (login, ip, soni, vaqt))
     db.commit()
-    return soni < MAX_URINISH
+    return (False, qolgan) if qolgan else (True, kechikish(soni))
 
 
-def urinish_tozala(kalit, prefiks=False):
+def urinish_tozala(username, ip=None):
+    """ip=None — barcha IP lar bo'yicha (o'qituvchi hisobni ochganda)."""
     db = get_db()
-    if prefiks:
-        db.execute("DELETE FROM urinishlar WHERE substr(kalit, 1, ?) = ?", (len(kalit), kalit))
-    else:
-        db.execute("DELETE FROM urinishlar WHERE kalit = ?", (kalit,))
+    db.execute("DELETE FROM login_xatolari WHERE login = ? AND (? IS NULL OR ip = ?)",
+               (login_kaliti(username), ip, ip))
     db.commit()
+
+
+def bloklangan_hisoblar():
+    """Hozir kutayotgan yoki yaqinda BLOK_CHEGARASI marta adashgan hisoblar.
+
+    Faqat mavjud hisoblar: login maydoniga adashib parol yozilgan bo'lishi mumkin, u ko'rinmasin.
+    """
+    vaqt, db = hozir(), get_db()
+    xatolar = {}
+    for x in db.execute("SELECT * FROM login_xatolari WHERE oxirgi BETWEEN ? AND ? ORDER BY ip",
+                        (vaqt - XATO_OYNASI, vaqt + MAX_KECHIKISH)):
+        qolgan = qolgan_kutish(x["soni"], x["oxirgi"], vaqt)
+        if qolgan or x["soni"] >= BLOK_CHEGARASI:
+            xatolar.setdefault(x["login"], []).append({"ip": x["ip"], "soni": x["soni"], "qolgan": qolgan})
+    users = db.execute("SELECT id, username FROM users ORDER BY username").fetchall()
+    return [{"id": u["id"], "username": u["username"], "manbalar": xatolar[login_kaliti(u["username"])]}
+            for u in users if login_kaliti(u["username"]) in xatolar]
 
 
 # ------------------------------------------------------------ Sessiya va huquqlar

@@ -82,6 +82,23 @@ def app():
     return app_module.app
 
 
+class Soat:
+    """Login kechiktirishi uchun qo'lda suriladigan soat."""
+
+    def __init__(self):
+        self.vaqt = 1_800_000_000.0
+
+    def otkaz(self, soniya):
+        self.vaqt += soniya
+
+
+@pytest.fixture
+def soat(app, monkeypatch):
+    s = Soat()
+    monkeypatch.setattr(core, "hozir", lambda: s.vaqt)
+    return s
+
+
 @pytest.fixture
 def oqituvchi(app):
     """Birinchi ro'yxatdan o'tgan foydalanuvchi o'qituvchi bo'ladi."""

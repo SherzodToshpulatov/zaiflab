@@ -70,12 +70,15 @@ Bosh sahifadagi reyting ball bo'yicha tuziladi, teng bo'lsa shu ballga oldin yet
 - **Progress jadvali** va **CSV eksport** (Excel uchun UTF-8, har bir daraja yechilgan vaqti bilan).
 - **Parolni tiklash:** vaqtinchalik parol bir marta ko'rsatiladi, talabaning sessiyalari yopiladi va u
   kirgach parolni almashtirishi shart.
+- **Bloklangan hisoblar:** login xatolari (login + IP) bo'yicha progressiv kechiktiriladi: 1, 2, 4 ... 60 soniya,
+  15 daqiqa xatosiz o'tsa noldan. Panelda hozir kutayotgan yoki kamida 3 marta adashgan hisoblar ko'rinadi,
+  «Ochish» tugmasi kutishni barcha IP lar uchun bekor qiladi (parol va sessiyalarga tegmaydi).
 - O'qituvchi parolini unutsa, serverda:
   ```bash
   docker compose exec zaiflab python -c "import app, secrets
   with app.app.app_context():
-      p = secrets.token_urlsafe(9); u = app.core.get_db().execute('SELECT id FROM users WHERE is_teacher = 1').fetchone()
-      app.parol_ornat(u['id'], p, almashtirish=True); print(p)"
+      p = secrets.token_urlsafe(9); u = app.core.get_db().execute('SELECT id, username FROM users WHERE is_teacher = 1').fetchone()
+      app.parol_ornat(u['id'], p, almashtirish=True); app.core.urinish_tozala(u['username']); print(p)"
   ```
 
 ## Xavfsizlik va izolyatsiya
@@ -84,7 +87,7 @@ Ataylab zaif kod faqat `modules/` dagi `daraja_oson/orta/qiyin` funksiyalarida.
 
 - **Laboratoriyalar** haqiqiy shell, tarmoq yoki fayl tizimiga tegmaydi: buyruqlar, servislar, fayllar va
   "PHP" xotirada taqlid qilinadi. Holat kerak bo'lsa, `platform.db` dan alohida `data/lab_*` da saqlanadi.
-- **Platforma:** sessiya va huquqlar har so'rovda bazadan tekshiriladi, login urinishlari cheklangan, boshqa saytdan
+- **Platforma:** sessiya va huquqlar har so'rovda bazadan tekshiriladi, login xatolari progressiv kechiktiriladi, boshqa saytdan
   kelgan POST rad etiladi, CSP va boshqa himoya headerlari qo'yilgan.
 - **Konteyner:** root emas, faqat o'qiladigan fayl tizimi, imtiyozlar olib tashlangan.
 
@@ -102,7 +105,7 @@ pytest -q tests/test_sqli.py   # bitta modul
 
 ```
 app.py            — platforma: login, darajalar, flag, reyting, o'qituvchi paneli (XAVFSIZ kod)
-core.py           — baza, sessiya, huquqlar, urinishlar cheklovi, flag generatsiyasi
+core.py           — baza, sessiya, huquqlar, login kechiktirishi, flag generatsiyasi
 modules/          — 10 ta laboratoriya (ATAYLAB ZAIF kod faqat shu yerda)
 templates/        — sahifalar; templates/tuzatish/ — "Qanday tuzatildi?" bo'limlari
 static/           — CSS, JS va lug'atlar

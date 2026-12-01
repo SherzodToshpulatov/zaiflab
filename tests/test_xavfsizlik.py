@@ -2,7 +2,6 @@
 import sqlite3
 import stat
 import threading
-import time
 from pathlib import Path
 
 import pytest
@@ -106,28 +105,103 @@ def test_parol_uzunligi(app, parol):
 
 # --------------------------------------------------------------------- Login
 
-def test_login_rate_limit(app, ali):
-    c = app.test_client()
-    kodlar = [kir(c, "ali", "xato").status_code for _ in range(12)]
-    assert kodlar[:10] == [200] * 10 and kodlar[10:] == [429] * 2
-    assert kir(app.test_client(), "ali").status_code == 429  # to'g'ri parol ham, yangi klient ham
-    assert kir(app.test_client(), "ALI ").status_code == 429
-    assert kir(app.test_client(), "vali").status_code == 302  # boshqalarga ta'sir qilmaydi
+def xato_qil(app, soat, n, username="ali", ip="127.0.0.1"):
+    """n ta xato urinish, har birida kutishni o'tkazib."""
+    for _ in range(n):
+        assert kir(app.test_client(), username, "xato", environ_base={"REMOTE_ADDR": ip}).status_code == 200
+        soat.otkaz(core.MAX_KECHIKISH)
 
 
-def test_login_rate_limit_muddati_otadi(app, ali, monkeypatch):
-    for _ in range(11):
-        kir(app.test_client(), "ali", "xato")
-    keyin = time.time() + 5 * 60 + 1
-    monkeypatch.setattr(core.time, "time", lambda: keyin)
+def test_kechikish_har_xatoda_ikki_barobar(app, ali, soat):
+    for kutish in (1, 2, 4, 8, 16, 32, 60, 60):
+        resp = kir(app.test_client(), "ali", "xato")
+        assert resp.status_code == 200 and f"{kutish} soniyadan keyin" in resp.get_data(as_text=True)
+        soat.otkaz(kutish - 0.1)
+        resp = kir(app.test_client(), "ali")  # to'g'ri parol ham, yangi klient ham
+        assert resp.status_code == 429 and resp.headers["Retry-After"] == "1"
+        soat.otkaz(0.1)
     assert kir(app.test_client(), "ali").status_code == 302
 
 
-def test_muvaffaqiyatli_kirish_hisobni_tozalaydi(app, ali):
-    for _ in range(3):
-        for _ in range(8):
-            kir(app.test_client(), "ali", "xato")
-        assert kir(app.test_client(), "ali").status_code == 302
+def test_kutish_paytidagi_sorov_kutishni_uzaytirmaydi(app, ali, soat):
+    xato_qil(app, soat, 4)
+    kir(app.test_client(), "ali", "xato")  # 5-xato: 16 s
+    for qolgan in range(16, 0, -1):
+        assert kir(app.test_client(), "ali", "xato").headers["Retry-After"] == str(qolgan)
+        soat.otkaz(1)
+    assert kir(app.test_client(), "ali").status_code == 302
+
+
+def test_kechikish_login_va_ip_juftligi_boyicha(app, ali, soat):
+    kir(app.test_client(), "ali", "xato")
+    for yozuv in ("ali", "ALI ", " Ali"):
+        assert kir(app.test_client(), yozuv).status_code == 429
+    assert kir(app.test_client(), "ali", environ_base={"REMOTE_ADDR": "10.0.0.9"}).status_code == 302
+    assert kir(app.test_client(), "vali").status_code == 302
+
+
+def test_boshqa_ipdan_kirish_hujumchi_hisobini_tozalamaydi(app, ali, soat):
+    xato_qil(app, soat, 5, ip="10.0.0.9")
+    assert kir(app.test_client(), "ali").status_code == 302
+    xato = kir(app.test_client(), "ali", "xato", environ_base={"REMOTE_ADDR": "10.0.0.9"})
+    assert "32 soniyadan keyin" in xato.get_data(as_text=True)
+
+
+def test_x_forwarded_for_bilan_chetlab_otilmaydi(app, ali, soat):
+    kir(app.test_client(), "ali", "xato")
+    for h in ("X-Forwarded-For", "X-Real-IP", "Forwarded"):
+        assert kir(app.test_client(), "ali", headers={h: "10.9.9.9"}).status_code == 429
+
+
+@pytest.mark.parametrize("otgan, kutish", [(core.XATO_OYNASI - 60, 32), (core.XATO_OYNASI + 1, 1)])
+def test_xatolar_vaqt_otgach_unutiladi(app, ali, soat, otgan, kutish):
+    xato_qil(app, soat, 5)
+    soat.otkaz(otgan)
+    assert f"{kutish} soniyadan keyin" in kir(app.test_client(), "ali", "xato").get_data(as_text=True)
+
+
+def test_soat_orqaga_surilsa_hisob_qulflanib_qolmaydi(app, ali, soat):
+    xato_qil(app, soat, 8)
+    soat.otkaz(-24 * 3600)
+    assert kir(app.test_client(), "ali").status_code == 302
+
+
+def test_muvaffaqiyatli_kirish_hisobni_tozalaydi(app, ali, soat):
+    xato_qil(app, soat, 5)
+    assert kir(app.test_client(), "ali").status_code == 302
+    assert "1 soniyadan keyin" in kir(app.test_client(), "ali", "xato").get_data(as_text=True)
+
+
+def test_parallel_urinishlardan_faqat_bittasi_otadi(app, ali, soat):
+    tosiq, natija = threading.Barrier(8), []
+
+    def urin():
+        with app.app_context():
+            tosiq.wait(timeout=5)
+            natija.append(core.urinish_boshla("ali", "10.0.0.9"))
+    oqim = [threading.Thread(target=urin) for _ in range(8)]
+    for t in oqim:
+        t.start()
+    for t in oqim:
+        t.join()
+    assert sorted(r for r, _ in natija) == [False] * 7 + [True]
+
+
+def test_server_uxlamaydi(app, ali, soat, monkeypatch):
+    # time.sleep worker'ni band qiladi: 2 ta so'rov butun saytni to'xtatardi
+    monkeypatch.setattr(core.time, "sleep", lambda *_: pytest.fail("sleep chaqirildi"))
+    xato_qil(app, soat, 6)
+    kir(app.test_client(), "ali", "xato")
+    assert kir(app.test_client(), "ali").status_code == 429
+
+
+def test_kechikish_login_borligini_oshkor_qilmaydi(app, ali, soat):
+    for _ in range(4):
+        a, b = (kir(app.test_client(), n, "xato") for n in ("ali", "yoqlogin"))
+        assert a.status_code == b.status_code and a.data == b.data
+        a, b = (kir(app.test_client(), n, "xato") for n in ("ali", "yoqlogin"))
+        assert a.status_code == b.status_code == 429 and a.data == b.data
+        soat.otkaz(60)
 
 
 def test_yoq_login_uchun_ham_hash_hisoblanadi(app, monkeypatch):
@@ -143,7 +217,8 @@ def test_juda_uzun_login_va_parol(app):
 
 # ------------------------------------------------- CSRF, redirect, so'rov hajmi
 
-YOZISH = ["/flag", "/daraja", "/kirish", "/royxat", "/chiqish", "/parol", "/oqituvchi/parol/2", "/modul/xss/", "/modul/auth/"]
+YOZISH = ["/flag", "/daraja", "/kirish", "/royxat", "/chiqish", "/parol", "/oqituvchi/parol/2", "/oqituvchi/ochish/2",
+          "/modul/xss/", "/modul/auth/"]
 
 
 @pytest.mark.parametrize("url", YOZISH)
@@ -227,6 +302,7 @@ def test_eski_baza_migratsiya_qilinadi(app):
         CREATE TABLE solves (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id),
             module TEXT NOT NULL, level TEXT NOT NULL, solved_at TEXT DEFAULT CURRENT_TIMESTAMP, UNIQUE(user_id, module, level));
         INSERT INTO solves (user_id, module, level) VALUES (1, 'sqli', 'oson');
+        CREATE TABLE urinishlar (kalit TEXT NOT NULL, vaqt REAL NOT NULL);
     """)
     for nom in ("eski", "eski2"):
         con.execute("INSERT INTO users (username, password_hash) VALUES (?, ?)", (nom, generate_password_hash(PAROL)))
@@ -242,6 +318,7 @@ def test_eski_baza_migratsiya_qilinadi(app):
     c = app.test_client()
     assert kir(c, "eski").status_code == 302 and kirgan(c)
     assert con.execute("SELECT COUNT(*) FROM solves").fetchone() == (1,)
+    assert not con.execute("SELECT 1 FROM sqlite_master WHERE name = 'urinishlar'").fetchone()
 
 
 # ----------------------------------------------------------------- Parolni almashtirish
@@ -250,22 +327,27 @@ def almashtir(client, eski=PAROL, yangi=YANGI):
     return client.post("/parol", data={"eski": eski, "yangi": yangi})
 
 
-def test_parolni_almashtirish(app, ali):
+def test_parolni_almashtirish(app, ali, soat):
     boshqa = app.test_client()
     kir(boshqa, "ali")
     assert almashtir(ali.client).status_code == 302
     assert kirgan(ali.client) and not kirgan(boshqa)  # boshqa qurilmalar chiqariladi
     assert kir(app.test_client(), "ali").status_code == 200
+    soat.otkaz(1)
     assert kir(app.test_client(), "ali", YANGI).status_code == 302
 
 
 @pytest.mark.parametrize("eski, yangi", [("xato", YANGI), (PAROL, "qisqa"), (PAROL, "a" * 129), (PAROL, PAROL), ("", "")])
-def test_parolni_almashtirish_rad_etiladi(app, ali, eski, yangi):
+def test_parolni_almashtirish_rad_etiladi(app, ali, soat, eski, yangi):
     assert almashtir(ali.client, eski, yangi).status_code == 200
+    soat.otkaz(1)
     assert kir(app.test_client(), "ali").status_code == 302
 
 
-def test_parolni_almashtirishda_ham_rate_limit(ali):
-    kodlar = [almashtir(ali.client, "xato").status_code for _ in range(12)]
-    assert kodlar == [200] * 10 + [429] * 2
-    assert almashtir(ali.client).status_code == 429
+def test_parolni_almashtirishda_ham_kechikish(ali, soat):
+    for kutish in (1, 2, 4):
+        assert f"{kutish} soniyadan keyin" in almashtir(ali.client, "xato").get_data(as_text=True)
+        resp = almashtir(ali.client)
+        assert resp.status_code == 429 and resp.headers["Retry-After"] == str(kutish)
+        soat.otkaz(kutish)
+    assert almashtir(ali.client).status_code == 302
