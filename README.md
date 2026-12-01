@@ -40,8 +40,8 @@ Har bir darajada **talabaga xos flag** (`ZAIF{...}`) bor — flaglarni bir-birig
 - [x] XSS — mahsulot sharhlari
 - [x] IDOR — boshqa mijozning buyurtmasi
 - [x] Kuchsiz autentifikatsiya — TezPay
-- [ ] CSRF — TezPay pul o'tkazmasi
-- [ ] Fayl yuklash
+- [x] CSRF — TezPay pul o'tkazmasi
+- [x] Fayl yuklash
 - [ ] Command Injection
 - [ ] JWT zaifliklari
 - [ ] SSRF
@@ -57,6 +57,8 @@ modules/          — laboratoriyalar (ATAYLAB ZAIF kod faqat shu yerda)
   xss.py
   idor.py
   auth.py
+  csrf.py
+  upload.py
 templates/, static/
 ```
 

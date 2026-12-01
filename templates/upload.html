@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Fayl yuklash{% endblock %}
+{% block content %}
+<div class="module-head">
+  <h1>Fayl yuklash <span class="badge level-{{ level }}">{{ LEVELS[level] }}</span></h1>
+  <div class="solved">
+    {% for l in ['oson', 'orta', 'qiyin'] %}
+      <span class="pill {% if l in solved %}done{% endif %}">{{ LEVELS[l] }} {% if l in solved %}✓{% endif %}</span>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="two-col">
+  <section>
+    <div class="card shop">
+      <h2>🎓 Universitet portali — profil rasmi</h2>
+      <form method="post" enctype="multipart/form-data">
+        <label>Rasm ({{ max_kb }} KB gacha)
+          <input type="file" name="fayl"{% if accept %} accept="{{ accept }}"{% endif %} required>
+        </label>
+        <button class="btn">Yuklash</button>
+      </form>
+
+      {% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
+      {% if fayl %}
+      <p>Yuklangan fayl: <code>{{ fayl }}</code> ({{ hajm }} bayt) ·
+        <a href="{{ url_for('upload.fayl', nom=fayl) }}">Faylni ochish →</a></p>
+      {% if rasm %}<p><img class="avatar" src="{{ url_for('upload.rasm') }}" alt="Profil rasmi"></p>{% endif %}
+      <form method="post"><button class="btn" name="amal" value="ochir">O'chirish</button></form>
+      {% endif %}
+      {% if chiqish is not none %}
+      <p class="small muted">Server javobi:</p>
+      <pre class="code chiqish">{{ chiqish }}</pre>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <h3>🚩 Flagni topshirish</h3>
+      <p class="small muted">Vazifa: serverdagi <code>/flag.txt</code> faylini o'qing. Format: <code>ZAIF{...}</code></p>
+      <form method="post" action="{{ url_for('submit_flag') }}" class="inline">
+        <input type="hidden" name="module" value="{{ module }}">
+        <input name="flag" placeholder="ZAIF{...}" required>
+        <button class="btn">Tekshirish</button>
+      </form>
+    </div>
+  </section>
+
+  <aside>
+    <details class="card" open>
+      <summary><h3>📖 Nazariya</h3></summary>
+      <p><b>Xavfsiz bo'lmagan fayl yuklash</b> — server foydalanuvchi faylining turi, nomi va tarkibini to'g'ri
+        tekshirmaganda hujumchi serverda bajariladigan fayl (web shell) joylashi mumkin.</p>
+      <p>OWASP Top 10 ro'yxatida <b>A04: Insecure Design</b> toifasiga kiradi.</p>
+      <p><b>Asosiy himoya:</b> kengaytmalar oq ro'yxati, tarkib tekshiruvi, serverda tanlangan tasodifiy nom,
+        bajarilmaydigan papka va <code>X-Content-Type-Options: nosniff</code>.</p>
+      <p class="small muted">PHP server — simulyatsiya. Taniydigan funksiyalari: readfile, file_get_contents, system,
+        passthru, shell_exec, exec; argument — matn yoki $_GET. Fayl aslida bajarilmaydi.</p>
+    </details>
+
+    <details class="card">
+      <summary><h3>💡 Maslahatlar</h3></summary>
+      <ol class="hints">
+        {% for h in hints %}
+        <li><details><summary>{{ loop.index }}-maslahatni ochish</summary><p>{{ h }}</p></details></li>
+        {% endfor %}
+      </ol>
+    </details>
+
+    <details class="card">
+      <summary><h3>🔍 Manba kodni ko'rish</h3></summary>
+      <pre class="code">{{ source }}</pre>
+    </details>
+  </aside>
+</div>
+{% endblock %}

@@ -5,6 +5,7 @@ core.py DATA_DIR ni import paytida o'qiydi, shuning uchun ZAIFLAB_DATA
 """
 import os
 import re
+import shutil
 import sys
 import tempfile
 from html import unescape
@@ -75,6 +76,7 @@ def app():
     db.unlink(missing_ok=True)
     for lab in db.parent.glob("lab_*.db*"):  # modullarning alohida bazalari
         lab.unlink()
+    shutil.rmtree(db.parent / "lab_upload", ignore_errors=True)
     core.init_db()
     app_module.app.config["TESTING"] = True
     return app_module.app
