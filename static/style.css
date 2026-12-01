@@ -82,3 +82,5 @@ details[open] > summary { margin-bottom: 10px; }
 .hints { padding-left: 20px; }
 .hints li { margin-bottom: 8px; }
 .hints summary { color: var(--accent); }
+
+.sahna { width: 100%; height: 240px; margin: 14px 0; border: 1px solid var(--line); border-radius: 6px; background: #fff; }

@@ -3,6 +3,7 @@ import pytest
 
 import core
 from conftest import FLAG_RE
+from modules import MODULES
 
 # Har bir yechiladigan daraja uchun ishlaydigan payload
 HUJUM = {
@@ -121,9 +122,12 @@ def test_flaglar_har_bir_talaba_va_daraja_uchun_noyob(ali, vali):
     assert len(flaglar) == 6
 
 
-def test_faol_bolmagan_modul_flagi_qabul_qilinmaydi(ali):
-    ali.topshir(ali.flag("oson", "xss"), slug="xss")
-    assert ali.yechilgan("xss") == set()
+def test_faol_bolmagan_modul_flagi_qabul_qilinmaydi(ali, monkeypatch):
+    ali.topshir(ali.flag("oson", "nofaol"), slug="nofaol")
+    assert ali.yechilgan("nofaol") == set()
+    monkeypatch.setitem(next(m for m in MODULES if m["slug"] == "sqli"), "active", False)
+    ali.topshir(ali.flag("oson"))
+    assert ali.yechilgan() == set()
 
 
 # -------------------------------------------------- Platforma va izolyatsiya

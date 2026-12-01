@@ -1,9 +1,9 @@
-from . import sqli
+from . import sqli, xss
 
 # Platformadagi barcha modullar. active=False — hali yozilmagan (keyingi bosqichlar).
 MODULES = [
     {"slug": "sqli", "title": "SQL Injection", "scenario": "BozorUz do'konida qidiruv", "active": True},
-    {"slug": "xss", "title": "XSS", "scenario": "Mahsulot sharhlari", "active": False},
+    {"slug": "xss", "title": "XSS", "scenario": "Mahsulot sharhlari", "active": True},
     {"slug": "idor", "title": "IDOR", "scenario": "Boshqa mijozning buyurtmasi", "active": False},
     {"slug": "auth", "title": "Kuchsiz autentifikatsiya", "scenario": "TezPay kirish sahifasi", "active": False},
     {"slug": "csrf", "title": "CSRF", "scenario": "TezPay pul o'tkazmasi", "active": False},
@@ -17,3 +17,4 @@ MODULES = [
 
 def register_modules(app):
     app.register_blueprint(sqli.bp)
+    app.register_blueprint(xss.bp)

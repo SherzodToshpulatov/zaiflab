@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}ZaifLab{% endblock %} — ZaifLab</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="{{ url_for('static', filename='daraja.js') }}" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -16,7 +17,7 @@
     </nav>
     <form class="level-form" method="post" action="{{ url_for('set_level') }}">
       <label>Daraja:</label>
-      <select name="level" onchange="this.form.submit()">
+      <select name="level">
         {% for key, name in LEVELS.items() %}
         <option value="{{ key }}" {% if key == level %}selected{% endif %}>{{ name }}</option>
         {% endfor %}
